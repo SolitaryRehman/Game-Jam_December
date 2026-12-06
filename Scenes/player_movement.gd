@@ -1,0 +1,23 @@
+extends CharacterBody2D
+
+@export var move_speed: float = 180.0
+@export var animation_prefix: String = "walk"
+
+@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+
+
+func _physics_process(delta: float) -> void:
+	var requested_velocity := get_move_velocity(delta)
+	velocity = requested_velocity
+	move_and_slide()
+
+	if get_position_delta().length_squared() < 0.0001:
+		sprite.stop()
+	elif absf(requested_velocity.y) >= absf(requested_velocity.x):
+		sprite.play(animation_prefix + ("_back" if requested_velocity.y < 0.0 else "_front"))
+	else:
+		sprite.play(animation_prefix + ("_left" if requested_velocity.x < 0.0 else "_right"))
+
+
+func get_move_velocity(_delta: float) -> Vector2:
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down") * move_speed

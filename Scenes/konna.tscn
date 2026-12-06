@@ -1,0 +1,105 @@
+[gd_scene format=3 uid="uid://b5mn4erv40ndk"]
+
+[ext_resource type="Script" uid="uid://7w5rk0qv7404" path="res://Scenes/konna_movement.gd" id="1_j7f0l"]
+[ext_resource type="Texture2D" uid="uid://chi1ki0rn25yt" path="res://Assets/Sprites/konna back.png" id="2_dxui7"]
+[ext_resource type="Texture2D" uid="uid://b5075lagvdaqi" path="res://Assets/Sprites/konna front.png" id="3_j7f0l"]
+[ext_resource type="Texture2D" uid="uid://c4xs1jfw4pq20" path="res://Assets/Sprites/konna left.png" id="4_28hwc"]
+[ext_resource type="Texture2D" uid="uid://ieawjyucym25" path="res://Assets/Sprites/konna right.png" id="5_j7f0l"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bok37"]
+atlas = ExtResource("2_dxui7")
+region = Rect2(0, 0, 67, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a6s6d"]
+atlas = ExtResource("2_dxui7")
+region = Rect2(67, 0, 67, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_on3r7"]
+atlas = ExtResource("3_j7f0l")
+region = Rect2(0, 0, 67, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_u8xq8"]
+atlas = ExtResource("3_j7f0l")
+region = Rect2(67, 0, 67, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_isnvn"]
+atlas = ExtResource("4_28hwc")
+region = Rect2(0, 0, 34, 104)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0pd6y"]
+atlas = ExtResource("4_28hwc")
+region = Rect2(34, 0, 34, 104)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_28hwc"]
+atlas = ExtResource("5_j7f0l")
+region = Rect2(0, 0, 34, 104)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_udqul"]
+atlas = ExtResource("5_j7f0l")
+region = Rect2(34, 0, 34, 104)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_rlpa0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bok37")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a6s6d")
+}],
+"loop": 1,
+"name": &"konna_back",
+"speed": 3.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_on3r7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_u8xq8")
+}],
+"loop": 1,
+"name": &"konna_front",
+"speed": 2.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_isnvn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0pd6y")
+}],
+"loop": 1,
+"name": &"konna_left",
+"speed": 3.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_28hwc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_udqul")
+}],
+"loop": 1,
+"name": &"konna_right",
+"speed": 3.0
+}]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_62q8e"]
+radius = 17.0
+height = 34.0
+
+[node name="Konna" type="CharacterBody2D" unique_id=337411134]
+motion_mode = 1
+script = ExtResource("1_j7f0l")
+move_speed = 126.0
+animation_prefix = "konna"
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=985316808]
+sprite_frames = SubResource("SpriteFrames_rlpa0")
+animation = &"konna_front"
+frame_progress = 0.32760653
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=106776589]
+position = Vector2(0, 32)
+shape = SubResource("CapsuleShape2D_62q8e")
