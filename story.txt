@@ -1,0 +1,30 @@
+DECEMBER GAME JAM
+Revised story sequence
+
+1. The student enters the school through the main gate at midnight. She has come to steal the papers for tomorrow's exam. The opening shows the locker hall as a visual-novel scene. After the locker hall image, the game switches to top-down play in the ground-floor hallways.
+
+2. The ground-floor hallways form a U. She takes the stairs at one of the two upper ends of the U and reaches the teacher's office on the first floor. The office is locked.
+
+3. She goes back downstairs to the principal's office on the left side of the ground-floor U and finds the keys. When she steps back into the hallway, Kuchisake-onna comes up behind her and stabs her. The attack costs Health and sends her running.
+
+4. She crosses the ground-floor U from the principal's office on the left to the library on the right. In the library she finds prayer beads and learns how to steady her breathing while hiding from the ghost. The prayer beads can restore Sanity.
+
+5. She goes upstairs to the first-floor infirmary. She finds bandages, learns how to use them while hiding, and treats the injury to recover Health.
+
+6. She uses the keys to enter the teacher's office. The exam papers are secured behind a keypad. She heads to the teacher's lounge on the bottom side of the first floor, above the locker hall, and finds the keypad sequence. The common room and bathroom are also on this side of the first floor.
+
+7. She returns to the teacher's office, enters the sequence, and takes the exam papers. The papers are recorded in the Files tab.
+
+8. Back at the main gate, she finds it locked. A friend showed her how to pick a lock a week earlier, so she searches the four classrooms for a paper clip. Two classrooms are on the ground floor and two are on the first floor. She finds the clip in one of them.
+
+9. She returns to the main gate and succeeds at picking the lock. The gate still will not open. Someone has bolted it from the outside.
+
+10. She chooses one of two ways out with the exam papers.
+
+    Common room window
+    She goes to the common room on the first floor, breaks its window, and jumps into the bushes below. The bushes cushion the fall, and she escapes with the papers.
+
+    Rooftop ladder
+    She reaches the rooftop, gets a ladder from the rooftop storage room, and places it so she can climb down and escape with the papers.
+
+If the ghost catches her during the final escape attempt, the existing proposed bad ending is that she dies. The precise trigger and checkpoint behavior are gameplay decisions to confirm before implementation.
