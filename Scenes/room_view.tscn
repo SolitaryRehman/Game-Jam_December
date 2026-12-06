@@ -1,0 +1,280 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scenes/room_view.gd" id="1"]
+[ext_resource type="Texture2D" path="res://Assets/Player/normal.png" id="2"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
+atlas = ExtResource("2")
+region = Rect2(108, 14, 209, 505)
+
+[sub_resource type="SystemFont" id="SystemFont_mono"]
+font_names = PackedStringArray("Cascadia Mono", "Consolas", "Courier New")
+font_weight = 700
+
+[sub_resource type="Theme" id="Theme_room"]
+default_font = SubResource("SystemFont_mono")
+default_font_size = 18
+Button/colors/font_color = Color(0.08, 0.075, 0.075, 1)
+Button/colors/font_hover_color = Color(0.08, 0.075, 0.075, 1)
+Button/colors/font_hover_pressed_color = Color(0.08, 0.075, 0.075, 1)
+Button/colors/font_pressed_color = Color(0.08, 0.075, 0.075, 1)
+Button/colors/font_focus_color = Color(0.08, 0.075, 0.075, 1)
+Button/colors/font_disabled_color = Color(0.37, 0.34, 0.33, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_track"]
+bg_color = Color(0.8, 0.78, 0.73, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.08, 0.075, 0.075, 1)
+content_margin_left = 2.0
+content_margin_right = 2.0
+content_margin_top = 2.0
+content_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sanity"]
+bg_color = Color(0.08, 0.075, 0.075, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health"]
+bg_color = Color(0.45, 0.09, 0.105, 1)
+
+[node name="RoomView" type="CanvasLayer"]
+process_mode = 3
+layer = 5
+visible = false
+script = ExtResource("1")
+
+[node name="HUD" type="Control" parent="."]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+theme = SubResource("Theme_room")
+
+[node name="Backdrop" type="ColorRect" parent="HUD"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1280.0
+offset_bottom = 720.0
+color = Color(0.018, 0.017, 0.017, 1)
+
+[node name="TitlePlate" type="Panel" parent="HUD"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 18.0
+offset_right = 290.0
+offset_bottom = 46.0
+mouse_filter = 2
+
+[node name="RoomTitle" type="Label" parent="HUD"]
+layout_mode = 0
+offset_left = 30.0
+offset_top = 18.0
+offset_right = 282.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(0.08, 0.075, 0.075, 1)
+vertical_alignment = 1
+
+[node name="Art" type="TextureRect" parent="HUD"]
+layout_mode = 0
+offset_left = 23.0
+offset_top = 60.0
+offset_right = 950.0
+offset_bottom = 561.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="ArtFrame" type="Panel" parent="HUD"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 57.0
+offset_right = 953.0
+offset_bottom = 564.0
+mouse_filter = 2
+
+[node name="MessageFrame" type="Panel" parent="HUD"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 578.0
+offset_right = 953.0
+offset_bottom = 701.0
+mouse_filter = 2
+
+[node name="Message" type="Label" parent="HUD"]
+layout_mode = 0
+offset_left = 38.0
+offset_top = 589.0
+offset_right = 924.0
+offset_bottom = 631.0
+theme_override_colors/font_color = Color(0.945, 0.933, 0.898, 1)
+autowrap_mode = 2
+vertical_alignment = 1
+
+[node name="Return" type="Button" parent="HUD"]
+layout_mode = 0
+offset_left = 729.0
+offset_top = 642.0
+offset_right = 933.0
+offset_bottom = 687.0
+mouse_default_cursor_shape = 2
+text = "BACK TO FLOOR"
+
+[node name="Storage" type="Panel" parent="HUD"]
+layout_mode = 0
+offset_left = 970.0
+offset_top = 57.0
+offset_right = 1260.0
+offset_bottom = 298.0
+mouse_filter = 2
+
+[node name="StorageOutline" type="Panel" parent="HUD"]
+layout_mode = 0
+offset_left = 983.0
+offset_top = 70.0
+offset_right = 1247.0
+offset_bottom = 285.0
+mouse_filter = 2
+
+[node name="Slots" type="GridContainer" parent="HUD"]
+layout_mode = 0
+offset_left = 997.0
+offset_top = 97.0
+offset_right = 1233.0
+offset_bottom = 257.0
+visible = false
+mouse_filter = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+columns = 3
+
+[node name="Slot1" type="Panel" parent="HUD/Slots"]
+layout_mode = 2
+custom_minimum_size = Vector2(72, 72)
+mouse_filter = 2
+
+[node name="Slot2" type="Panel" parent="HUD/Slots"]
+layout_mode = 2
+custom_minimum_size = Vector2(72, 72)
+mouse_filter = 2
+
+[node name="Slot3" type="Panel" parent="HUD/Slots"]
+layout_mode = 2
+custom_minimum_size = Vector2(72, 72)
+mouse_filter = 2
+
+[node name="Slot4" type="Panel" parent="HUD/Slots"]
+layout_mode = 2
+custom_minimum_size = Vector2(72, 72)
+mouse_filter = 2
+
+[node name="Slot5" type="Panel" parent="HUD/Slots"]
+layout_mode = 2
+custom_minimum_size = Vector2(72, 72)
+mouse_filter = 2
+
+[node name="Slot6" type="Panel" parent="HUD/Slots"]
+layout_mode = 2
+custom_minimum_size = Vector2(72, 72)
+mouse_filter = 2
+
+[node name="Character" type="Panel" parent="HUD"]
+layout_mode = 0
+offset_left = 970.0
+offset_top = 313.0
+offset_right = 1260.0
+offset_bottom = 701.0
+mouse_filter = 2
+
+[node name="CharacterOutline" type="Panel" parent="HUD"]
+layout_mode = 0
+offset_left = 983.0
+offset_top = 326.0
+offset_right = 1247.0
+offset_bottom = 688.0
+mouse_filter = 2
+
+[node name="Portrait" type="TextureRect" parent="HUD"]
+layout_mode = 0
+offset_left = 988.0
+offset_top = 339.0
+offset_right = 1131.0
+offset_bottom = 682.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_portrait")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SanityLabel" type="Label" parent="HUD"]
+layout_mode = 0
+offset_left = 1136.0
+offset_top = 422.0
+offset_right = 1236.0
+offset_bottom = 448.0
+theme_override_colors/font_color = Color(0.08, 0.075, 0.075, 1)
+horizontal_alignment = 1
+text = "SANITY"
+
+[node name="SanityBar" type="ProgressBar" parent="HUD"]
+layout_mode = 0
+offset_left = 1137.0
+offset_top = 455.0
+offset_right = 1236.0
+offset_bottom = 475.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_track")
+theme_override_styles/fill = SubResource("StyleBoxFlat_sanity")
+value = 100.0
+show_percentage = false
+
+[node name="HealthLabel" type="Label" parent="HUD"]
+layout_mode = 0
+offset_left = 1136.0
+offset_top = 559.0
+offset_right = 1236.0
+offset_bottom = 585.0
+theme_override_colors/font_color = Color(0.08, 0.075, 0.075, 1)
+horizontal_alignment = 1
+text = "HEALTH"
+
+[node name="HealthBar" type="ProgressBar" parent="HUD"]
+layout_mode = 0
+offset_left = 1137.0
+offset_top = 592.0
+offset_right = 1236.0
+offset_bottom = 612.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_track")
+theme_override_styles/fill = SubResource("StyleBoxFlat_health")
+value = 100.0
+show_percentage = false
+
+[node name="Files" type="Button" parent="HUD"]
+layout_mode = 0
+offset_left = 970.0
+offset_top = 18.0
+offset_right = 1033.0
+offset_bottom = 46.0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "FILES"
+
+[node name="Inventory" type="Button" parent="HUD"]
+layout_mode = 0
+offset_left = 1041.0
+offset_top = 18.0
+offset_right = 1132.0
+offset_bottom = 46.0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "INVENTORY"
+
+[node name="Pause" type="Button" parent="HUD"]
+layout_mode = 0
+offset_left = 1161.0
+offset_top = 18.0
+offset_right = 1260.0
+offset_bottom = 46.0
+mouse_default_cursor_shape = 2
+text = "PAUSE"

@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://Assets/Tiles/locker floor.png" id="1"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_horizontal"]
+size = Vector2(1088, 12)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_vertical"]
+size = Vector2(12, 568)
+
+[node name="LockerFloor" type="Node2D"]
+
+[node name="Floor" type="TextureRect" parent="."]
+offset_left = 96.0
+offset_top = 76.0
+offset_right = 1184.0
+offset_bottom = 644.0
+modulate = Color(0.4, 0.4, 0.4, 1)
+mouse_filter = 2
+texture = ExtResource("1")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Exits" type="Node2D" parent="."]
+
+[node name="North" type="Area2D" parent="Exits"]
+position = Vector2(640, 76)
+collision_layer = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Exits/North"]
+shape = SubResource("RectangleShape2D_horizontal")
+
+[node name="Line" type="ColorRect" parent="Exits/North"]
+offset_left = -544.0
+offset_top = -6.0
+offset_right = 544.0
+offset_bottom = 6.0
+mouse_filter = 2
+color = Color(0.96, 0.94, 0.9, 1)
+
+[node name="East" type="Area2D" parent="Exits"]
+position = Vector2(1184, 360)
+collision_layer = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Exits/East"]
+shape = SubResource("RectangleShape2D_vertical")
+
+[node name="Line" type="ColorRect" parent="Exits/East"]
+offset_left = -6.0
+offset_top = -284.0
+offset_right = 6.0
+offset_bottom = 284.0
+mouse_filter = 2
+color = Color(0.96, 0.94, 0.9, 1)
+
+[node name="South" type="Area2D" parent="Exits"]
+position = Vector2(640, 644)
+collision_layer = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Exits/South"]
+shape = SubResource("RectangleShape2D_horizontal")
+
+[node name="Line" type="ColorRect" parent="Exits/South"]
+offset_left = -544.0
+offset_top = -6.0
+offset_right = 544.0
+offset_bottom = 6.0
+mouse_filter = 2
+color = Color(0.96, 0.94, 0.9, 1)
+
+[node name="West" type="Area2D" parent="Exits"]
+position = Vector2(96, 360)
+collision_layer = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Exits/West"]
+shape = SubResource("RectangleShape2D_vertical")
+
+[node name="Line" type="ColorRect" parent="Exits/West"]
+offset_left = -6.0
+offset_top = -284.0
+offset_right = 6.0
+offset_bottom = 284.0
+mouse_filter = 2
+color = Color(0.96, 0.94, 0.9, 1)
