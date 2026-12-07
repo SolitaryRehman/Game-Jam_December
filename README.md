@@ -6,9 +6,10 @@ A 2D horror game set in a school at midnight. A student sneaks in to steal tomor
 
 1. Install Godot 4.7.2 and import `project.godot`.
 2. Press **F5** to start. Use **WASD** or the **arrow keys** to move.
-3. Walk into one of the four white lines around the locker floor to preview a room. **Files** and **Inventory** each open six equal slots. **Pause** and **Resume** control the game, and **Back to Floor** returns you to the movement test.
+3. Walk into a marked door to open its illustrated room. **Files** and **Inventory** each open six equal slots. **Pause** and **Resume** control the game, and **Back to Floor** returns you to the same hallway.
+4. Walk onto the stairs at either upper end of the U. Take the right lane to go up and the left lane to go down. You arrive on the opposite side of the stairs on the destination floor.
 
-The prototype includes four-direction player and Konna animations, a slower Konna follower, and front-to-back sorting between the two characters. The four doors currently preview the lockers, classroom, library, and teacher's room. The story sequence, connected school map, item effects, and minigames are planned. The test HUD shows placeholder stats and empty slots.
+The prototype includes three connected hallway floors, a trailing camera, collision walls, and room doors. Both characters have four-direction animations and sort front to back. Konna follows more slowly and goes around the courtyard. The story sequence, item effects, and minigames are planned. The test HUD shows placeholder stats and empty slots. The common room, teacher's lounge, and rooftop storage use temporary images.
 
 ## Map and view requirements
 

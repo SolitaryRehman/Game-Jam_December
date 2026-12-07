@@ -3,8 +3,13 @@
 [ext_resource type="PackedScene" uid="uid://bauichqyesw15" path="res://Scenes/player.tscn" id="1_ebmjs"]
 [ext_resource type="Script" uid="uid://bgxe4dy4xtnha" path="res://Scenes/game.gd" id="1_wowpa"]
 [ext_resource type="PackedScene" uid="uid://b5mn4erv40ndk" path="res://Scenes/konna.tscn" id="2_qxrlw"]
-[ext_resource type="PackedScene" path="res://Scenes/locker_floor.tscn" id="4_i6g32"]
 [ext_resource type="PackedScene" path="res://Scenes/room_view.tscn" id="5_1l0tm"]
+[ext_resource type="PackedScene" path="res://Scenes/school.tscn" id="5_wowpa"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_i6g32"]
+font_size = 22
+outline_size = 9
+outline_color = Color(0.055, 0.055, 0.055, 1)
 
 [node name="Game" type="Node2D" unique_id=450690151]
 script = ExtResource("1_wowpa")
@@ -13,15 +18,30 @@ script = ExtResource("1_wowpa")
 y_sort_enabled = true
 
 [node name="CharacterBody2D" parent="Characters" unique_id=508715924 instance=ExtResource("1_ebmjs")]
-position = Vector2(734, 321)
+position = Vector2(1220, 1328)
 scale = Vector2(2.2777648, 2.2777648)
 
+[node name="HallwayCamera" type="Camera2D" parent="Characters/CharacterBody2D" unique_id=1433408025]
+offset = Vector2(0, -48)
+zoom = Vector2(0.82, 0.82)
+position_smoothing_enabled = true
+position_smoothing_speed = 4.4
+
 [node name="Konna" parent="Characters" unique_id=337411134 instance=ExtResource("2_qxrlw")]
-position = Vector2(416, 324)
+position = Vector2(970, 1370)
 scale = Vector2(2.9999976, 2.9999976)
 target_path = NodePath("../CharacterBody2D")
 
-[node name="LockerFloor" parent="." unique_id=1837880446 instance=ExtResource("4_i6g32")]
-z_index = -1
-
 [node name="RoomView" parent="." unique_id=633604784 instance=ExtResource("5_1l0tm")]
+
+[node name="School" parent="." unique_id=1165037437 instance=ExtResource("5_wowpa")]
+
+[node name="HallwayHUD" type="CanvasLayer" parent="." unique_id=811252972]
+
+[node name="FloorName" type="Label" parent="HallwayHUD" unique_id=1172337528]
+offset_left = 22.0
+offset_top = 16.0
+offset_right = 23.0
+offset_bottom = 39.0
+text = "GROUND FLOOR"
+label_settings = SubResource("LabelSettings_i6g32")

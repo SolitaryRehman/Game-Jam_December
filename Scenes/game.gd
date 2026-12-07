@@ -1,44 +1,70 @@
 extends Node2D
 
-const ROOMS := {
-	&"North": [preload("res://Assets/Backgrounds/LOVKER.jpg"), "LOCKERS", "The locker doors are shut."],
-	&"East": [preload("res://Assets/Backgrounds/Class.jpg"), "CLASSROOM", "The desks are empty."],
-	&"South": [preload("res://Assets/Backgrounds/lib.jpg"), "LIBRARY", "Rows of shelves disappear into the dark."],
-	&"West": [preload("res://Assets/Backgrounds/teachroom.jpg"), "TEACHER'S ROOM", "The room is quiet."],
-}
-
 @onready var characters: Node2D = $Characters
 @onready var player: CharacterBody2D = $Characters/CharacterBody2D
+@onready var konna = $Characters/Konna
+@onready var camera: Camera2D = $Characters/CharacterBody2D/HallwayCamera
+@onready var school = $School
 @onready var room_view = $RoomView
+@onready var floor_name: Label = $HallwayHUD/FloorName
+
+var room_landing: Vector2
 
 
 func _ready() -> void:
-	for exit: Area2D in $LockerFloor/Exits.get_children():
-		exit.body_entered.connect(_on_exit_entered.bind(exit.name))
+	konna.school = school
+	school.portal_entered.connect(_on_portal_entered)
 	room_view.return_requested.connect(_return_to_floor)
+	_update_floor_label()
+	camera.reset_smoothing()
 
 
-func _on_exit_entered(body: Node2D, exit_name: StringName) -> void:
+func _on_portal_entered(body: Node2D, portal: Dictionary, source_floor: int) -> void:
 	if body == player:
-		_open_room.call_deferred(exit_name)
+		_activate_portal.call_deferred(portal, source_floor)
 
 
-func _open_room(exit_name: StringName) -> void:
-	if room_view.visible:
+func _activate_portal(portal: Dictionary, source_floor: int) -> void:
+	if room_view.visible or source_floor != school.current_floor:
 		return
 
-	var room: Array = ROOMS[exit_name]
+	if portal.has("floor"):
+		# Rebuilt floor triggers can report an old overlap just after a teleport.
+		var stair_bounds: Rect2 = portal["bounds"]
+		if player.position.y > stair_bounds.end.y + 40.0:
+			return
+		var landing: Vector2 = portal["landing"]
+		_place_player(landing)
+		konna.position = landing + Vector2(0, 190)
+		konna.velocity = Vector2.ZERO
+		konna.reset_physics_interpolation()
+		school.show_floor(portal["floor"])
+		_update_floor_label()
+		return
+
+	room_landing = portal["landing"]
 	_set_character_movement(false)
-	room_view.show_room(room[0], room[1], room[2])
+	room_view.show_room(load(portal["image"]) as Texture2D, portal["title"], "")
 
 
 func _return_to_floor() -> void:
-	# Bring the player back inside the floor so the same line can be entered again.
-	player.position = player.position.clamp(Vector2(220, 145), Vector2(1060, 505))
+	_place_player(room_landing)
 	room_view.hide()
 	_set_character_movement(true)
+
+
+func _place_player(landing: Vector2) -> void:
+	player.position = landing
+	player.velocity = Vector2.ZERO
+	player.force_update_transform()
+	player.reset_physics_interpolation()
+	camera.reset_smoothing()
 
 
 func _set_character_movement(enabled: bool) -> void:
 	for character: Node in characters.get_children():
 		character.set_physics_process(enabled)
+
+
+func _update_floor_label() -> void:
+	floor_name.text = school.FLOOR_NAMES[school.current_floor]
