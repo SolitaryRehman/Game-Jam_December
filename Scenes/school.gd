@@ -10,11 +10,11 @@ const WALL_TILE := preload("res://Assets/Tiles/wall.png")
 const DOOR := preload("res://Scenes/door.tscn")
 const DOOR_COLLISION_LAYER := 2
 const FLOOR_NAMES: Array[String] = ["GROUND FLOOR", "FIRST FLOOR", "ROOFTOP"]
-const WING_WIDTH := 840
-const WIDTH := 4800
-const COURTYARD_END := 2360
+const WING_WIDTH := 600
+const WIDTH := 3429
+const COURTYARD_END := 1686
 const DOOR_FRAME_TOP := COURTYARD_END - 24.0
-const HEIGHT := 3200
+const HEIGHT := 2286
 const STAIR_Y := 105.0
 const STAIR_WIDTH := 112.0
 const STAIR_ART_HEIGHT := 168.0
@@ -46,18 +46,18 @@ const RIGHT_INSIDE := WIDTH - WING_WIDTH + 76
 # Each entrance has a title, still image, trigger center, and direction into the hallway.
 const ROOMS := [
 	[
-		["PRINCIPAL'S OFFICE", "principal.jpg", Vector2(LEFT_OUTSIDE, 1040), Vector2.RIGHT],
-		["CLASSROOM 1", "Class.jpg", Vector2(LEFT_INSIDE, 1550), Vector2.LEFT],
-		["CLASSROOM 2", "Class.jpg", Vector2(RIGHT_INSIDE, 1550), Vector2.RIGHT],
-		["LIBRARY", "lib.jpg", Vector2(RIGHT_OUTSIDE, 1040), Vector2.LEFT],
+		["PRINCIPAL'S OFFICE", "principal.jpg", Vector2(LEFT_OUTSIDE, 743), Vector2.RIGHT],
+		["CLASSROOM 1", "Class.jpg", Vector2(LEFT_INSIDE, 1107), Vector2.LEFT],
+		["CLASSROOM 2", "Class.jpg", Vector2(RIGHT_INSIDE, 1107), Vector2.RIGHT],
+		["LIBRARY", "lib.jpg", Vector2(RIGHT_OUTSIDE, 743), Vector2.LEFT],
 	], [
-		["TEACHER'S OFFICE", "teachroom.jpg", Vector2(LEFT_OUTSIDE, 1040), Vector2.RIGHT],
-		["CLASSROOM 3", "Class.jpg", Vector2(LEFT_INSIDE, 1550), Vector2.LEFT],
-		["CLASSROOM 4", "Class.jpg", Vector2(RIGHT_INSIDE, 1550), Vector2.RIGHT],
-		["INFIRMARY", "inf.jpg", Vector2(RIGHT_OUTSIDE, 1040), Vector2.LEFT],
-		["BATHROOM", "BTHROOM.jpg", Vector2(1490, UPPER_WALL_DOOR_Y), Vector2.DOWN],
-		["STORAGE ROOM", "storage room.jpg", Vector2(2400, UPPER_WALL_DOOR_Y), Vector2.DOWN],
-		["TEACHER'S LOUNGE", "teachroom.jpg", Vector2(3310, UPPER_WALL_DOOR_Y), Vector2.DOWN],
+		["TEACHER'S OFFICE", "teachroom.jpg", Vector2(LEFT_OUTSIDE, 743), Vector2.RIGHT],
+		["CLASSROOM 3", "Class.jpg", Vector2(LEFT_INSIDE, 1107), Vector2.LEFT],
+		["CLASSROOM 4", "Class.jpg", Vector2(RIGHT_INSIDE, 1107), Vector2.RIGHT],
+		["INFIRMARY", "inf.jpg", Vector2(RIGHT_OUTSIDE, 743), Vector2.LEFT],
+		["BATHROOM", "BTHROOM.jpg", Vector2(1064, UPPER_WALL_DOOR_Y), Vector2.DOWN],
+		["STORAGE ROOM", "storage room.jpg", Vector2(WIDTH / 2.0, UPPER_WALL_DOOR_Y), Vector2.DOWN],
+		["TEACHER'S LOUNGE", "teachroom.jpg", Vector2(2364, UPPER_WALL_DOOR_Y), Vector2.DOWN],
 	], [],
 ]
 
@@ -154,7 +154,7 @@ func open_nearby_door(body: Node2D) -> void:
 func _add_stair(wing_start: int, change: int) -> void:
 	var up := change > 0
 	var wing_center := wing_start + WING_MIDPOINT
-	var lane_offset := 206.0 if up else -206.0
+	var lane_offset := 147.0 if up else -147.0
 	var destination := FLOOR_NAMES[current_floor + change].trim_suffix(" FLOOR")
 	_add_portal({
 		"title": ("UP  /  " if up else "DOWN  /  ") + destination,
@@ -217,7 +217,7 @@ func _draw_floor() -> void:
 	for section: Rect2 in FLOOR_SECTIONS:
 		floor_layer.draw_texture_rect(tile, Rect2(section.position * tile_scale, section.size * tile_scale), true, Color("#737373"))
 	if current_floor == 0:
-		var locker := Rect2(Vector2(1760, COURTYARD_END + 56) * tile_scale, Vector2(1540, HEIGHT - COURTYARD_END - 70) * tile_scale)
+		var locker := Rect2(Vector2(1257, COURTYARD_END + 56) * tile_scale, Vector2(1100, HEIGHT - COURTYARD_END - 70) * tile_scale)
 		floor_layer.draw_texture_rect(LOCKER_TILE, locker, true, Color("#919191"))
 
 

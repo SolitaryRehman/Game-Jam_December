@@ -2,12 +2,13 @@ extends Node2D
 
 const DOOR_EXIT_SPEED := 235.0
 const DOOR_EXIT_SECONDS := 0.55
+const HallwayCamera := preload("res://Scenes/hallway_camera.gd")
 
 @onready var characters: Node2D = $Characters
 @onready var player: CharacterBody2D = $Characters/CharacterBody2D
 @onready var player_hitbox: CollisionShape2D = $Characters/CharacterBody2D/CollisionShape2D
 @onready var konna = $Characters/Konna
-@onready var camera: Camera2D = $Characters/CharacterBody2D/HallwayCamera
+@onready var camera: HallwayCamera = $Characters/CharacterBody2D/HallwayCamera
 @onready var school = $School
 @onready var room_view = $RoomView
 @onready var floor_name: Label = $HallwayHUD/FloorName
@@ -21,11 +22,12 @@ var frame_bottoms: Dictionary[Texture2D, float] = {}
 
 func _ready() -> void:
 	konna.school = school
+	camera.school = school
 	player.set_collision_mask_value(school.DOOR_COLLISION_LAYER, true)
 	school.portal_entered.connect(_on_portal_entered)
 	room_view.return_requested.connect(_return_to_floor)
 	_update_floor_label()
-	camera.reset_smoothing()
+	camera.snap_to_player()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -127,7 +129,7 @@ func _place_player(landing: Vector2) -> void:
 	player.velocity = Vector2.ZERO
 	player.force_update_transform()
 	player.reset_physics_interpolation()
-	camera.reset_smoothing()
+	camera.snap_to_player()
 
 
 func _set_character_movement(enabled: bool) -> void:

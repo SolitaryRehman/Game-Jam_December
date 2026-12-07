@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" uid="uid://bauichqyesw15" path="res://Scenes/player.tscn" id="1_ebmjs"]
 [ext_resource type="Script" uid="uid://bgxe4dy4xtnha" path="res://Scenes/game.gd" id="1_wowpa"]
 [ext_resource type="PackedScene" uid="uid://b5mn4erv40ndk" path="res://Scenes/konna.tscn" id="2_qxrlw"]
+[ext_resource type="Script" path="res://Scenes/hallway_camera.gd" id="3_i6g32"]
 [ext_resource type="PackedScene" path="res://Scenes/room_view.tscn" id="5_1l0tm"]
 [ext_resource type="PackedScene" path="res://Scenes/school.tscn" id="5_wowpa"]
 
@@ -18,17 +19,16 @@ script = ExtResource("1_wowpa")
 y_sort_enabled = true
 
 [node name="CharacterBody2D" parent="Characters" unique_id=508715924 instance=ExtResource("1_ebmjs")]
-position = Vector2(7076, 7702.4)
+position = Vector2(5054.286, 5501.714)
 scale = Vector2(2.847206, 2.847206)
 
 [node name="HallwayCamera" type="Camera2D" parent="Characters/CharacterBody2D" unique_id=1433408025]
-offset = Vector2(0, -48)
+top_level = true
 zoom = Vector2(0.82, 0.82)
-position_smoothing_enabled = true
-position_smoothing_speed = 4.8
+script = ExtResource("3_i6g32")
 
 [node name="Konna" parent="Characters" unique_id=337411134 instance=ExtResource("2_qxrlw")]
-position = Vector2(5626, 7946)
+position = Vector2(4018.571, 5675.714)
 scale = Vector2(3.599997, 3.599997)
 target_path = NodePath("../CharacterBody2D")
 
