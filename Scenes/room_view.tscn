@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://Scenes/room_view.gd" id="1"]
 [ext_resource type="Texture2D" path="res://Assets/Player/normal.png" id="2"]
+[ext_resource type="PackedScene" path="res://Scenes/menu.tscn" id="3"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
 atlas = ExtResource("2")
@@ -287,3 +288,7 @@ disabled = true
 tooltip_text = "Praying is unavailable here."
 theme_override_font_sizes/font_size = 26
 text = "PRAY"
+
+[node name="PauseMenu" parent="." instance=ExtResource("3")]
+visible = false
+pause_menu = true

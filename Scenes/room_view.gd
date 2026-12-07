@@ -1,15 +1,16 @@
 extends CanvasLayer
 
 signal return_requested
+signal main_menu_requested
 
 const PAPER := Color("#f7f6f1")
 const INK := Color("#141414")
 const MUTED_PAPER := Color("#cccac2")
+const Menu := preload("res://Scenes/menu.gd")
 
 var in_room := false
 var floor_title := ""
 var last_second := -1
-var windowed_mode := Window.MODE_WINDOWED
 
 @onready var art: TextureRect = $HUD/Art
 @onready var room_title: Label = $HUD/RoomTitle
@@ -20,6 +21,7 @@ var windowed_mode := Window.MODE_WINDOWED
 @onready var pause_button: Button = $HUD/Pause
 @onready var return_button: Button = $HUD/Return
 @onready var slots: GridContainer = $HUD/Slots
+@onready var pause_menu: Menu = $PauseMenu
 
 
 func _ready() -> void:
@@ -46,19 +48,24 @@ func _ready() -> void:
 
 	files.pressed.connect(_toggle_slots.bind(files))
 	inventory.pressed.connect(_toggle_slots.bind(inventory))
-	pause_button.pressed.connect(_toggle_pause)
+	pause_button.pressed.connect(_pause_game)
+	pause_menu.resume_requested.connect(resume_game)
+	pause_menu.main_menu_requested.connect(_quit_to_main_menu)
 	return_button.pressed.connect(return_requested.emit)
 	show_hallway()
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.keycode == KEY_F11 and event.pressed and not event.echo:
-		var window := get_window()
-		if window.mode == Window.MODE_FULLSCREEN:
-			window.mode = windowed_mode
+	if not visible or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE:
+		if pause_menu.visible:
+			pause_menu.go_back()
 		else:
-			windowed_mode = window.mode
-			window.mode = Window.MODE_FULLSCREEN
+			_pause_game()
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_F11:
+		pause_menu.toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 
 
@@ -100,11 +107,28 @@ func _toggle_slots(tab: Button) -> void:
 	slots.visible = tab.button_pressed
 
 
-func _toggle_pause() -> void:
-	var paused := not get_tree().paused
-	get_tree().paused = paused
-	pause_button.text = "RESUME" if paused else "PAUSE"
-	return_button.disabled = paused or not in_room
+func _pause_game() -> void:
+	get_tree().paused = true
+	for button in [files, inventory, pause_button, return_button]:
+		button.disabled = true
+	pause_menu.open()
+
+
+func resume_game() -> void:
+	pause_menu.hide()
+	get_tree().paused = false
+	for button in [files, inventory, pause_button]:
+		button.disabled = false
+	return_button.disabled = not in_room
+
+
+func _quit_to_main_menu() -> void:
+	pause_menu.hide()
+	if main_menu_requested.has_connections():
+		main_menu_requested.emit()
+	else:
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://Scenes/main.tscn")
 
 
 func _hatched_fill() -> StyleBoxTexture:
