@@ -15,8 +15,9 @@ func get_move_velocity(delta: float) -> Vector2:
 
 	var destination := target.global_position
 	if is_instance_valid(school):
-		destination = school.chase_waypoint(position, target.position)
+		var waypoint: Vector2 = school.chase_waypoint(school.to_local(global_position), school.to_local(destination))
+		destination = school.to_global(waypoint)
 	var offset := destination - global_position
-	var stop_distance := FOLLOW_DISTANCE if destination == target.global_position else 0.0
+	var stop_distance := FOLLOW_DISTANCE if destination.is_equal_approx(target.global_position) else 0.0
 	var remaining := maxf(offset.length() - stop_distance, 0.0)
 	return offset.normalized() * minf(move_speed, remaining / delta)

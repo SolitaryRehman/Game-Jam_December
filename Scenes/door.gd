@@ -4,6 +4,7 @@ signal entered(body: Node2D)
 
 const ART_SCALE := 2.05
 const HORIZONTAL_FRAME_LIFT: Array[float] = [0.0, -4.0, -6.0, -8.0]
+const VERTICAL_OPEN_PANEL_FOOT := Vector2(0, 55)
 const LINTEL_SHADER := preload("res://Scenes/door_lintel.gdshader")
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -13,16 +14,15 @@ const LINTEL_SHADER := preload("res://Scenes/door_lintel.gdshader")
 
 var approach: Area2D
 var threshold: Area2D
-var closed_frame: int
+var vertical: bool
 var opened := false
 
 
 func configure(inward: Vector2) -> void:
-	var vertical := inward.x != 0.0
+	vertical = inward.x != 0.0
 	var detector := vertical_shape if vertical else horizontal_shape
 	sprite.animation = &"vertical opening" if vertical else &"horizontal opening"
-	closed_frame = sprite.sprite_frames.get_frame_count(sprite.animation) - 1 if vertical else 0
-	sprite.frame = closed_frame
+	sprite.frame = 0
 	sprite.flip_h = inward == Vector2.LEFT
 	sprite.scale = Vector2.ONE * ART_SCALE
 	sprite.position = -inward * (36.0 if vertical else 93.0 if inward == Vector2.DOWN else 29.0)
@@ -33,7 +33,8 @@ func configure(inward: Vector2) -> void:
 	var detector_offset := detector.position * ART_SCALE
 	if sprite.flip_h:
 		detector_offset.x *= -1.0
-	approach = _make_area(size * ART_SCALE, detector_offset + inward * 27.0)
+	var approach_inset := 12.0 if vertical else 27.0
+	approach = _make_area(size * ART_SCALE, detector_offset + inward * approach_inset)
 
 	var closed_shape := blocker.shape.duplicate() as RectangleShape2D
 	closed_shape.size *= ART_SCALE
@@ -57,8 +58,13 @@ func clip_behind_lintel(world_y: float) -> void:
 
 
 func _on_frame_changed() -> void:
-	blocker.set_deferred("disabled", sprite.frame != closed_frame)
-	if closed_frame == 0:
+	var vertical_open := vertical and sprite.frame == sprite.sprite_frames.get_frame_count(sprite.animation) - 1
+	if vertical_open:
+		# The open panel sits across the wall at the bottom of the sprite, clear of the threshold.
+		blocker.set_deferred("rotation", 0.0)
+		blocker.set_deferred("position", sprite.position + VERTICAL_OPEN_PANEL_FOOT)
+	blocker.set_deferred("disabled", sprite.frame != 0 and not vertical_open)
+	if not vertical:
 		# The painted panel grows downward across the frames, so pin its bottom to the sill.
 		sprite.offset.y = HORIZONTAL_FRAME_LIFT[mini(sprite.frame, HORIZONTAL_FRAME_LIFT.size() - 1)]
 
@@ -68,10 +74,7 @@ func can_open(body: Node2D) -> bool:
 
 
 func open() -> void:
-	if closed_frame == 0:
-		sprite.play()
-	else:
-		sprite.play_backwards()
+	sprite.play()
 
 
 func _make_area(size: Vector2, center: Vector2) -> Area2D:

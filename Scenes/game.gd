@@ -37,11 +37,11 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 	if portal.has("floor"):
 		# Rebuilt floor triggers can report an old overlap just after a teleport.
 		var stair_bounds: Rect2 = portal["bounds"]
-		if player.position.y > stair_bounds.end.y + 40.0:
+		if school.to_local(player.global_position).y > stair_bounds.end.y + 40.0:
 			return
 		var landing: Vector2 = portal["landing"]
 		_place_player(landing)
-		konna.position = landing + Vector2(0, 190)
+		konna.global_position = player.global_position + Vector2(0, 190)
 		konna.velocity = Vector2.ZERO
 		konna.reset_physics_interpolation()
 		school.show_floor(portal["floor"])
@@ -60,7 +60,7 @@ func _return_to_floor() -> void:
 
 
 func _place_player(landing: Vector2) -> void:
-	player.position = landing
+	player.global_position = school.to_global(landing)
 	player.velocity = Vector2.ZERO
 	player.force_update_transform()
 	player.reset_physics_interpolation()

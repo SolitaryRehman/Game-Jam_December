@@ -92,7 +92,7 @@ height = 34.0
 [node name="Konna" type="CharacterBody2D" unique_id=337411134]
 motion_mode = 1
 script = ExtResource("1_j7f0l")
-move_speed = 126.0
+move_speed = 378.0
 animation_prefix = "konna"
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=985316808]

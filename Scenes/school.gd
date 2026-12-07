@@ -63,9 +63,19 @@ var current_floor: int = 0
 var portals: Array[Dictionary] = []
 var doors: Array[CharacterBody2D] = []
 var entrances: Node2D
+var floor_layer: Node2D
 
 
 func _ready() -> void:
+	# Keep the tiled floor in world-sized pixels while the school geometry scales.
+	floor_layer = Node2D.new()
+	floor_layer.top_level = true
+	floor_layer.z_as_relative = false
+	floor_layer.z_index = z_index - 1
+	add_child(floor_layer)
+	floor_layer.global_transform = Transform2D(global_rotation, global_position)
+	floor_layer.draw.connect(_draw_floor)
+
 	var boundary := StaticBody2D.new()
 	boundary.name = "Walls"
 	add_child(boundary)
@@ -85,6 +95,7 @@ func show_floor(floor_index: int) -> void:
 	entrances.name = "Entrances"
 	add_child(entrances)
 
+	var feet_offset := Vector2(0, 48.0 / global_scale.y)
 	for room: Array in ROOMS[floor_index]:
 		var center: Vector2 = room[2]
 		var inward: Vector2 = room[3]
@@ -93,7 +104,7 @@ func show_floor(floor_index: int) -> void:
 			"title": room[0],
 			"image": "res://Assets/Backgrounds/" + room[1],
 			"bounds": Rect2(center - size / 2.0, size),
-			"landing": center + inward * 160.0 - Vector2(0, 48),
+			"landing": center + inward * 160.0 - feet_offset,
 			"door": true,
 		}
 		portals.append(portal)
@@ -114,7 +125,7 @@ func show_floor(floor_index: int) -> void:
 			"title": "ROOFTOP EDGE",
 			"image": "res://Assets/Backgrounds/roof.jpg",
 			"bounds": Rect2(1114, 1438, 172, 84),
-			"landing": Vector2(1200, 1272),
+			"landing": Vector2(1200, 1320) - feet_offset,
 		})
 
 	for wing_start in [0, WIDTH - WING_WIDTH]:
@@ -122,6 +133,7 @@ func show_floor(floor_index: int) -> void:
 			_add_stair(wing_start, -1)
 		if floor_index < FLOOR_NAMES.size() - 1:
 			_add_stair(wing_start, 1)
+	floor_layer.queue_redraw()
 	queue_redraw()
 
 
@@ -195,14 +207,19 @@ func _upper_wing(point: Vector2) -> int:
 	return 0
 
 
-func _draw() -> void:
-	draw_rect(Rect2(-1600, -1000, WIDTH + 3200, HEIGHT + 2000), Color("#0d0d0d"))
+func _draw_floor() -> void:
+	var tile_scale := global_scale
+	var backdrop := Rect2(Vector2(-1600, -1000) * tile_scale, Vector2(WIDTH + 3200, HEIGHT + 2000) * tile_scale)
+	floor_layer.draw_rect(backdrop, Color("#0d0d0d"))
 	var tile := ROOF_TILE if current_floor == 2 else FLOOR_TILE
 	for section: Rect2 in FLOOR_SECTIONS:
-		draw_texture_rect(tile, section, true, Color("#737373"))
+		floor_layer.draw_texture_rect(tile, Rect2(section.position * tile_scale, section.size * tile_scale), true, Color("#737373"))
 	if current_floor == 0:
-		draw_texture_rect(LOCKER_TILE, Rect2(880, 1236, 770, 350), true, Color("#919191"))
+		var locker := Rect2(Vector2(880, 1236) * tile_scale, Vector2(770, 350) * tile_scale)
+		floor_layer.draw_texture_rect(LOCKER_TILE, locker, true, Color("#919191"))
 
+
+func _draw() -> void:
 	for wall: Rect2 in WALLS:
 		_draw_wall(wall)
 	_draw_cross_wall()

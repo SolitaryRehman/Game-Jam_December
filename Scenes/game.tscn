@@ -18,23 +18,24 @@ script = ExtResource("1_wowpa")
 y_sort_enabled = true
 
 [node name="CharacterBody2D" parent="Characters" unique_id=508715924 instance=ExtResource("1_ebmjs")]
-position = Vector2(1220, 1328)
+position = Vector2(3538, 3851.2)
 scale = Vector2(2.2777648, 2.2777648)
 
 [node name="HallwayCamera" type="Camera2D" parent="Characters/CharacterBody2D" unique_id=1433408025]
 offset = Vector2(0, -48)
 zoom = Vector2(0.82, 0.82)
 position_smoothing_enabled = true
-position_smoothing_speed = 4.4
+position_smoothing_speed = 14.0
 
 [node name="Konna" parent="Characters" unique_id=337411134 instance=ExtResource("2_qxrlw")]
-position = Vector2(970, 1370)
+position = Vector2(2813, 3973)
 scale = Vector2(2.9999976, 2.9999976)
 target_path = NodePath("../CharacterBody2D")
 
 [node name="RoomView" parent="." unique_id=633604784 instance=ExtResource("5_1l0tm")]
 
 [node name="School" parent="." unique_id=1165037437 instance=ExtResource("5_wowpa")]
+scale = Vector2(2.9, 2.9)
 
 [node name="HallwayHUD" type="CanvasLayer" parent="." unique_id=811252972]
 
