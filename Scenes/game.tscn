@@ -7,42 +7,48 @@
 [ext_resource type="PackedScene" path="res://Scenes/room_view.tscn" id="5_1l0tm"]
 [ext_resource type="PackedScene" path="res://Scenes/school.tscn" id="5_wowpa"]
 
-[sub_resource type="LabelSettings" id="LabelSettings_i6g32"]
-font_size = 22
-outline_size = 9
-outline_color = Color(0.055, 0.055, 0.055, 1)
+[sub_resource type="World2D" id="World2D_hallway"]
 
 [node name="Game" type="Node2D" unique_id=450690151]
 script = ExtResource("1_wowpa")
 
-[node name="Characters" type="Node2D" parent="." unique_id=1701284565]
+[node name="Backdrop" type="ColorRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+color = Color(0.012, 0.012, 0.012, 1)
+
+[node name="Playfield" type="SubViewportContainer" parent="."]
+offset_left = 23.0
+offset_top = 57.0
+offset_right = 950.0
+offset_bottom = 627.0
+mouse_filter = 2
+stretch = true
+
+[node name="Hallway" type="SubViewport" parent="Playfield"]
+world_2d = SubResource("World2D_hallway")
+size = Vector2i(927, 570)
+render_target_update_mode = 4
+
+[node name="Characters" type="Node2D" parent="Playfield/Hallway" unique_id=1701284565]
 y_sort_enabled = true
 
-[node name="CharacterBody2D" parent="Characters" unique_id=508715924 instance=ExtResource("1_ebmjs")]
+[node name="CharacterBody2D" parent="Playfield/Hallway/Characters" unique_id=508715924 instance=ExtResource("1_ebmjs")]
 position = Vector2(5240.3, 7809.7)
 scale = Vector2(2.847206, 2.847206)
 
-[node name="HallwayCamera" type="Camera2D" parent="Characters/CharacterBody2D" unique_id=1433408025]
+[node name="HallwayCamera" type="Camera2D" parent="Playfield/Hallway/Characters/CharacterBody2D" unique_id=1433408025]
 top_level = true
 zoom = Vector2(0.82, 0.82)
 script = ExtResource("3_i6g32")
 
-[node name="Konna" parent="Characters" unique_id=337411134 instance=ExtResource("2_qxrlw")]
+[node name="Konna" parent="Playfield/Hallway/Characters" unique_id=337411134 instance=ExtResource("2_qxrlw")]
 position = Vector2(5118.5, 7618.3)
 scale = Vector2(3.599997, 3.599997)
 target_path = NodePath("../CharacterBody2D")
 
 [node name="RoomView" parent="." unique_id=633604784 instance=ExtResource("5_1l0tm")]
 
-[node name="School" parent="." unique_id=1165037437 instance=ExtResource("5_wowpa")]
+[node name="School" parent="Playfield/Hallway" unique_id=1165037437 instance=ExtResource("5_wowpa")]
 scale = Vector2(2.9, 2.9)
-
-[node name="HallwayHUD" type="CanvasLayer" parent="." unique_id=811252972]
-
-[node name="FloorName" type="Label" parent="HallwayHUD" unique_id=1172337528]
-offset_left = 22.0
-offset_top = 16.0
-offset_right = 23.0
-offset_bottom = 39.0
-text = "GROUND FLOOR"
-label_settings = SubResource("LabelSettings_i6g32")

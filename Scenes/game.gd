@@ -4,20 +4,20 @@ const DOOR_EXIT_SPEED := 235.0
 const DOOR_EXIT_SECONDS := 0.55
 const HallwayCamera := preload("res://Scenes/hallway_camera.gd")
 
-@onready var characters: Node2D = $Characters
-@onready var player: CharacterBody2D = $Characters/CharacterBody2D
-@onready var player_hitbox: CollisionShape2D = $Characters/CharacterBody2D/CollisionShape2D
-@onready var konna = $Characters/Konna
-@onready var camera: HallwayCamera = $Characters/CharacterBody2D/HallwayCamera
-@onready var school = $School
+@onready var characters: Node2D = $Playfield/Hallway/Characters
+@onready var player: CharacterBody2D = $Playfield/Hallway/Characters/CharacterBody2D
+@onready var player_hitbox: CollisionShape2D = player.get_node("CollisionShape2D")
+@onready var konna: CharacterBody2D = characters.get_node("Konna")
+@onready var camera: HallwayCamera = player.get_node("HallwayCamera")
+@onready var school = $Playfield/Hallway/School
 @onready var room_view = $RoomView
-@onready var floor_name: Label = $HallwayHUD/FloorName
 
 var room_landing: Vector2
 var room_door: CharacterBody2D
 var exiting_room := false
 var depth_sprites: Array[AnimatedSprite2D] = []
 var frame_bottoms: Dictionary[Texture2D, float] = {}
+var elapsed_time := 0.0
 
 
 func _ready() -> void:
@@ -31,12 +31,12 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not room_view.visible and not exiting_room and event.is_action_pressed(&"interact"):
+	if not room_view.in_room and not exiting_room and event.is_action_pressed(&"interact"):
 		school.open_nearby_door(player)
 
 
 func _physics_process(delta: float) -> void:
-	if room_view.visible or exiting_room:
+	if room_view.in_room or exiting_room:
 		return
 	var requested_velocity: Vector2 = player.get_move_velocity(delta)
 	if not requested_velocity.is_zero_approx():
@@ -44,8 +44,10 @@ func _physics_process(delta: float) -> void:
 			door.try_enter(player, player_hitbox, requested_velocity)
 
 
-func _process(_delta: float) -> void:
-	if room_view.visible:
+func _process(delta: float) -> void:
+	elapsed_time += delta
+	room_view.update_time(int(elapsed_time))
+	if room_view.in_room:
 		return
 	depth_sprites.sort_custom(_draws_before)
 	for index in depth_sprites.size():
@@ -75,7 +77,7 @@ func _on_portal_entered(body: Node2D, portal: Dictionary, source_floor: int) -> 
 
 
 func _activate_portal(portal: Dictionary, source_floor: int) -> void:
-	if room_view.visible or exiting_room or source_floor != school.current_floor:
+	if room_view.in_room or exiting_room or source_floor != school.current_floor:
 		return
 
 	if portal.has("floor"):
@@ -99,11 +101,11 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 
 
 func _return_to_floor() -> void:
-	if not room_view.visible:
+	if not room_view.in_room:
 		return
 	if not is_instance_valid(room_door):
 		_place_player(room_landing)
-		room_view.hide()
+		room_view.show_hallway()
 		_set_character_movement(true)
 		return
 
@@ -112,7 +114,7 @@ func _return_to_floor() -> void:
 	_place_player(school.to_local(room_door.exit_position() - hitbox_offset))
 	player.add_collision_exception_with(konna)
 	player.doorway_velocity = room_door.hallway_direction * DOOR_EXIT_SPEED
-	room_view.hide()
+	room_view.show_hallway()
 	player.set_physics_process(true)
 
 	await get_tree().create_timer(DOOR_EXIT_SECONDS, false, true).timeout
@@ -138,7 +140,7 @@ func _set_character_movement(enabled: bool) -> void:
 
 
 func _update_floor_label() -> void:
-	floor_name.text = school.FLOOR_NAMES[school.current_floor]
+	room_view.set_floor_title(school.FLOOR_NAMES[school.current_floor])
 	depth_sprites.assign([player.sprite, konna.sprite])
 	for door: CharacterBody2D in school.doors:
 		depth_sprites.append(door.sprite)
