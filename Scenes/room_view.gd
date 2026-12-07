@@ -7,6 +7,7 @@ const PAPER := Color("#f7f6f1")
 const INK := Color("#141414")
 const MUTED_PAPER := Color("#cccac2")
 const FADE_SECONDS := 0.22
+const FADE_BLACK_HOLD := 0.04
 const Menu := preload("res://Scenes/menu.gd")
 
 var in_room := false
@@ -15,16 +16,16 @@ var transitioning: bool:
 		return fade_overlay.visible
 var floor_title := ""
 var last_second := -1
+var save_tween: Tween
 
 @onready var art: TextureRect = $HUD/Art
 @onready var room_title: Label = $HUD/RoomTitle
 @onready var timer: Label = $HUD/Time
 @onready var message: Label = $HUD/Message
-@onready var files: Button = $HUD/Files
-@onready var inventory: Button = $HUD/Inventory
 @onready var pause_button: Button = $HUD/Pause
 @onready var return_button: Button = $HUD/Return
 @onready var slots: GridContainer = $HUD/Slots
+@onready var save_feedback: Label = $HUD/SaveFeedback
 @onready var fade_overlay: ColorRect = $RoomFade
 @onready var pause_menu: Menu = $PauseMenu
 
@@ -42,7 +43,7 @@ func _ready() -> void:
 		panel.add_theme_stylebox_override("panel", ink_frame)
 	for slot: Panel in slots.get_children():
 		slot.add_theme_stylebox_override("panel", ink_frame)
-	for button: Button in [files, inventory, pause_button, return_button, $HUD/Hide, $HUD/Pray]:
+	for button: Button in [pause_button, return_button]:
 		button.add_theme_stylebox_override("normal", paper_panel)
 		button.add_theme_stylebox_override("hover", hover)
 		button.add_theme_stylebox_override("pressed", hover)
@@ -51,8 +52,7 @@ func _ready() -> void:
 	for bar: ProgressBar in [$HUD/SanityBar, $HUD/HealthBar]:
 		bar.add_theme_stylebox_override("fill", _hatched_fill())
 
-	files.pressed.connect(_toggle_slots.bind(files))
-	inventory.pressed.connect(_toggle_slots.bind(inventory))
+	$HUD/Objective.add_theme_stylebox_override("normal", paper_panel)
 	pause_button.pressed.connect(_pause_game)
 	pause_menu.resume_requested.connect(resume_game)
 	pause_menu.main_menu_requested.connect(_quit_to_main_menu)
@@ -86,6 +86,20 @@ func update_time(seconds: int) -> void:
 		timer.text = "TIME  %02d:%02d" % [floori(seconds / 60.0), seconds % 60]
 
 
+func show_save_feedback() -> void:
+	if save_tween:
+		save_tween.kill()
+	save_feedback.modulate.a = 1.0
+	save_feedback.show()
+	save_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	for _pulse in 4:
+		save_tween.tween_interval(0.25)
+		save_tween.tween_property(save_feedback, "modulate:a", 0.0, 0.0)
+		save_tween.tween_interval(0.25)
+		save_tween.tween_property(save_feedback, "modulate:a", 1.0, 0.0)
+	save_tween.tween_callback(save_feedback.hide)
+
+
 func show_room(texture: Texture2D, title: String, description: String) -> void:
 	in_room = true
 	art.texture = texture
@@ -93,7 +107,7 @@ func show_room(texture: Texture2D, title: String, description: String) -> void:
 	room_title.text = title
 	message.text = description
 	message.visible = not description.is_empty()
-	return_button.text = "LEAVE ROOM"
+	return_button.show()
 	return_button.disabled = get_tree().paused or transitioning
 	return_button.tooltip_text = "Return to the hallway"
 
@@ -103,10 +117,8 @@ func show_hallway() -> void:
 	art.hide()
 	message.hide()
 	room_title.text = floor_title
-	return_button.text = "MOVE"
+	return_button.hide()
 	return_button.disabled = true
-	$HUD/Hide.hide()
-	$HUD/Pray.hide()
 	return_button.tooltip_text = "Move with WASD or the arrow keys. Press E near a door."
 
 
@@ -116,22 +128,16 @@ func transition_to(show_destination: Callable) -> void:
 	var fade := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
 	fade.tween_property(fade_overlay, "modulate:a", 1.0, FADE_SECONDS)
 	fade.tween_callback(show_destination)
-	fade.tween_interval(0.04)
+	fade.tween_interval(FADE_BLACK_HOLD)
 	fade.tween_property(fade_overlay, "modulate:a", 0.0, FADE_SECONDS)
 	await fade.finished
 	fade_overlay.hide()
 	_refresh_return()
 
 
-func _toggle_slots(tab: Button) -> void:
-	var other := inventory if tab == files else files
-	other.set_pressed_no_signal(false)
-	slots.visible = tab.button_pressed
-
-
 func _pause_game() -> void:
 	get_tree().paused = true
-	for button in [files, inventory, pause_button, return_button]:
+	for button in [pause_button, return_button]:
 		button.disabled = true
 	pause_menu.open()
 
@@ -139,8 +145,7 @@ func _pause_game() -> void:
 func resume_game() -> void:
 	pause_menu.hide()
 	get_tree().paused = false
-	for button in [files, inventory, pause_button]:
-		button.disabled = false
+	pause_button.disabled = false
 	_refresh_return()
 
 

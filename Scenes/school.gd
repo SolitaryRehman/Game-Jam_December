@@ -17,6 +17,8 @@ const DOOR_FRAME_TOP := COURTYARD_END - 24.0
 const HEIGHT := 2286
 const LOCKER_HALL := Rect2(1257, HEIGHT, 1100, 320)
 const ENTRANCE := Rect2(LOCKER_HALL.position.x + 190, LOCKER_HALL.end.y, 720, 170)
+const MAIN_GATE := Vector2(1807, ENTRANCE.end.y - 60)
+const ROOF_FENCE := Vector2(WIDTH / 2.0, HEIGHT - 110)
 const GROUND_FRONT := [
 	Vector2(0, HEIGHT), LOCKER_HALL.position,
 	Vector2(LOCKER_HALL.position.x, LOCKER_HALL.end.y), ENTRANCE.position,
@@ -75,6 +77,7 @@ var doors: Array[CharacterBody2D] = []
 var entrances: Node2D
 var floor_layer: Node2D
 var front_walls: Array[Rect2] = []
+var story_routes := false
 
 
 func _ready() -> void:
@@ -140,6 +143,13 @@ func show_floor(floor_index: int) -> void:
 		door.entered.connect(_on_body_entered.bind(portal, current_floor))
 		doors.append(door)
 
+	if floor_index == 0 and story_routes:
+		_add_portal({
+			"title": "MAIN GATE",
+			"image": "res://Assets/Backgrounds/lock.jpg",
+			"bounds": Rect2(MAIN_GATE - Vector2(93, 35), Vector2(186, 70)),
+			"landing": MAIN_GATE - Vector2(0, 130),
+		})
 	if floor_index == 2:
 		_add_portal({
 			"title": "ROOFTOP EDGE",
@@ -155,6 +165,16 @@ func show_floor(floor_index: int) -> void:
 			_add_stair(wing_start, 1)
 	floor_layer.queue_redraw()
 	queue_redraw()
+
+
+func random_patrol_point() -> Vector2:
+	match randi_range(0, 2):
+		0:
+			return Vector2(randf_range(160, WING_WIDTH - 160), randf_range(265, COURTYARD_END - 100))
+		1:
+			return Vector2(randf_range(WIDTH - WING_WIDTH + 160, WIDTH - 160), randf_range(265, COURTYARD_END - 100))
+		_:
+			return Vector2(randf_range(200, WIDTH - 200), randf_range(CROSS_HALL_Y, HEIGHT - 130))
 
 
 func nearby_room(body: Node2D) -> Dictionary:
@@ -208,6 +228,15 @@ func _on_body_entered(body: Node2D, portal: Dictionary, source_floor: int) -> vo
 
 
 func chase_waypoint(from: Vector2, to: Vector2) -> Vector2:
+	if current_floor == 0:
+		if from.y >= ENTRANCE.position.y and to.y < ENTRANCE.position.y:
+			return Vector2(MAIN_GATE.x, ENTRANCE.position.y - 85)
+		if from.y >= HEIGHT and to.y < HEIGHT:
+			return Vector2(MAIN_GATE.x, HEIGHT - 100)
+		if to.y >= ENTRANCE.position.y and from.y >= HEIGHT and from.y < ENTRANCE.position.y and absf(from.x - MAIN_GATE.x) > 260:
+			return Vector2(MAIN_GATE.x, ENTRANCE.position.y - 85)
+		if to.y >= HEIGHT and from.y >= CROSS_HALL_Y and from.y < HEIGHT and absf(from.x - MAIN_GATE.x) > 390:
+			return Vector2(MAIN_GATE.x, HEIGHT - 100)
 	var from_wing := _upper_wing(from)
 	var to_wing := _upper_wing(to)
 	if from_wing == to_wing:
@@ -294,6 +323,8 @@ func _draw_wall_face(left: float, right: float) -> void:
 
 
 func _draw_portal(portal: Dictionary) -> void:
+	if story_routes and portal["title"] in ["ROOFTOP EDGE", "MAIN GATE"]:
+		return
 	var bounds: Rect2 = portal["bounds"]
 	var stairs := portal.has("floor")
 	if stairs:

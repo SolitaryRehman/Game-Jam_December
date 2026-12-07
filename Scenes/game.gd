@@ -3,6 +3,7 @@ extends Node2D
 const DOOR_EXIT_SPEED := 235.0
 const DOOR_EXIT_SECONDS := 0.55
 const HallwayCamera := preload("res://Scenes/hallway_camera.gd")
+const Checkpoint := preload("res://Scenes/checkpoint.gd")
 
 @onready var characters: Node2D = $Playfield/Hallway/Characters
 @onready var player: CharacterBody2D = $Playfield/Hallway/Characters/CharacterBody2D
@@ -32,8 +33,48 @@ func _ready() -> void:
 	camera.snap_to_player()
 
 
+func save_checkpoint(point: Checkpoint.Point) -> void:
+	var data: Dictionary = story.checkpoint_data()
+	data["point"] = point
+	data["elapsed_time"] = elapsed_time
+	var result := Checkpoint.write(data)
+	if result == OK:
+		room_view.show_save_feedback()
+	else:
+		push_warning("Could not save checkpoint: " + error_string(result))
+		story._notice("Checkpoint could not be saved.")
+
+
+func restore_checkpoint(data: Dictionary) -> void:
+	story.restore_checkpoint(data)
+	elapsed_time = float(data.get("elapsed_time", 0.0))
+	room_view.update_time(int(elapsed_time))
+	if data["point"] == Checkpoint.Point.HALLWAY:
+		_set_character_movement(true)
+		return
+
+	var destination: Array = Checkpoint.ROOMS[data["point"]]
+	school.show_floor(destination[0])
+	_update_floor_label()
+	for portal: Dictionary in school.portals:
+		if portal["title"] != destination[1]:
+			continue
+		room_landing = portal["landing"]
+		room_door = portal.get("door") as CharacterBody2D
+		if is_instance_valid(room_door):
+			room_door.restore_open_pose()
+		_place_player(room_landing)
+		_set_character_movement(false)
+		_show_room(portal)
+		room_view._refresh_return()
+		return
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not room_view.in_room and not room_view.transitioning and not story.cinematic and not exiting_room and event.is_action_pressed(&"interact"):
+		if story.escape.hall_interact():
+			get_viewport().set_input_as_handled()
+			return
 		var room: Dictionary = school.nearby_room(player)
 		if not room.is_empty() and story.allow_door(room["title"]):
 			room["door"].open()
@@ -53,6 +94,7 @@ func _process(delta: float) -> void:
 		return
 	elapsed_time += delta
 	room_view.update_time(int(elapsed_time))
+	room_view.get_node("HUD/Objective").text = story.objective()
 	if room_view.in_room:
 		return
 	depth_sprites.sort_custom(_draws_before)
@@ -78,7 +120,7 @@ func _sprite_bottom(sprite: AnimatedSprite2D) -> float:
 
 
 func _on_portal_entered(body: Node2D, portal: Dictionary, source_floor: int) -> void:
-	if body == player:
+	if body == player and not (school.story_routes and portal["title"] == "ROOFTOP EDGE"):
 		_activate_portal.call_deferred(portal, source_floor)
 
 
@@ -96,6 +138,7 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 		var landing: Vector2 = portal["landing"]
 		school.show_floor(portal["floor"])
 		_place_player(landing)
+		story.escape.floor_changed()
 		if not story.active:
 			konna.global_position = player.global_position + Vector2(0, 190)
 		konna.velocity = Vector2.ZERO
@@ -103,6 +146,8 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 		_update_floor_label()
 		return
 
+	if school.story_routes and not story.escape.allow_portal(portal["title"]):
+		return
 	room_landing = portal["landing"]
 	room_door = portal.get("door") as CharacterBody2D
 	_set_character_movement(false)

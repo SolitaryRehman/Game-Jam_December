@@ -96,13 +96,23 @@ vertical_alignment = 1
 
 [node name="Return" type="Button" parent="HUD"]
 layout_mode = 0
-offset_left = 701.0
+offset_left = 20.0
 offset_top = 644.0
-offset_right = 953.0
+offset_right = 267.0
 offset_bottom = 701.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 26
-text = "MOVE"
+text = "LEAVE ROOM"
+
+[node name="Objective" type="Label" parent="HUD"]
+offset_left = 449.0
+offset_top = 644.0
+offset_right = 953.0
+offset_bottom = 701.0
+theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
 
 [node name="Storage" type="Panel" parent="HUD"]
 layout_mode = 0
@@ -126,40 +136,29 @@ offset_left = 996.0
 offset_top = 75.0
 offset_right = 1234.0
 offset_bottom = 223.0
-visible = false
 mouse_filter = 2
 theme_override_constants/h_separation = 15
 theme_override_constants/v_separation = 10
-columns = 3
+columns = 2
 
 [node name="Slot1" type="Panel" parent="HUD/Slots"]
 layout_mode = 2
-custom_minimum_size = Vector2(69, 69)
+custom_minimum_size = Vector2(108, 69)
 mouse_filter = 2
 
 [node name="Slot2" type="Panel" parent="HUD/Slots"]
 layout_mode = 2
-custom_minimum_size = Vector2(69, 69)
+custom_minimum_size = Vector2(108, 69)
 mouse_filter = 2
 
 [node name="Slot3" type="Panel" parent="HUD/Slots"]
 layout_mode = 2
-custom_minimum_size = Vector2(69, 69)
+custom_minimum_size = Vector2(108, 69)
 mouse_filter = 2
 
 [node name="Slot4" type="Panel" parent="HUD/Slots"]
 layout_mode = 2
-custom_minimum_size = Vector2(69, 69)
-mouse_filter = 2
-
-[node name="Slot5" type="Panel" parent="HUD/Slots"]
-layout_mode = 2
-custom_minimum_size = Vector2(69, 69)
-mouse_filter = 2
-
-[node name="Slot6" type="Panel" parent="HUD/Slots"]
-layout_mode = 2
-custom_minimum_size = Vector2(69, 69)
+custom_minimum_size = Vector2(108, 69)
 mouse_filter = 2
 
 [node name="Character" type="Panel" parent="HUD"]
@@ -231,26 +230,6 @@ theme_override_styles/background = SubResource("StyleBoxFlat_bar_track")
 value = 100.0
 show_percentage = false
 
-[node name="Files" type="Button" parent="HUD"]
-layout_mode = 0
-offset_left = 970.0
-offset_top = 18.0
-offset_right = 1033.0
-offset_bottom = 46.0
-mouse_default_cursor_shape = 2
-toggle_mode = true
-text = "FILES"
-
-[node name="Inventory" type="Button" parent="HUD"]
-layout_mode = 0
-offset_left = 1041.0
-offset_top = 18.0
-offset_right = 1132.0
-offset_bottom = 46.0
-mouse_default_cursor_shape = 2
-toggle_mode = true
-text = "INVENTORY"
-
 [node name="Pause" type="Button" parent="HUD"]
 layout_mode = 0
 offset_left = 1161.0
@@ -270,25 +249,18 @@ horizontal_alignment = 1
 vertical_alignment = 1
 text = "TIME  00:00"
 
-[node name="Hide" type="Button" parent="HUD"]
-offset_left = 20.0
-offset_top = 644.0
-offset_right = 178.0
-offset_bottom = 701.0
-disabled = true
-tooltip_text = "Hiding is unavailable here."
-theme_override_font_sizes/font_size = 26
-text = "HIDE"
-
-[node name="Pray" type="Button" parent="HUD"]
-offset_left = 190.0
-offset_top = 644.0
-offset_right = 364.0
-offset_bottom = 701.0
-disabled = true
-tooltip_text = "Praying is unavailable here."
-theme_override_font_sizes/font_size = 26
-text = "PRAY"
+[node name="SaveFeedback" type="Label" parent="HUD"]
+visible = false
+offset_left = 1015.0
+offset_top = 702.0
+offset_right = 1260.0
+offset_bottom = 720.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "saving ..."
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="OpeningStory" type="Control" parent="."]
 process_mode = 1

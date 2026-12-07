@@ -41,6 +41,7 @@ position = Vector2(5240.3, 7809.7)
 scale = Vector2(2.847206, 2.847206)
 
 [node name="HallwayCamera" type="Camera2D" parent="Playfield/Hallway/Characters/CharacterBody2D" unique_id=1433408025]
+physics_interpolation_mode = 2
 top_level = true
 zoom = Vector2(0.63, 0.63)
 script = ExtResource("3_i6g32")

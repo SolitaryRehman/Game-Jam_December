@@ -17,6 +17,8 @@ const EMPTY_HIDE := preload("res://Assets/hiding/empty hiding.jpg")
 const START_HIDE := preload("res://Assets/hiding/start hiding.jpg")
 const FULL_HIDE := preload("res://Assets/hiding/full hiding.jpg")
 const EYE := preload("res://Assets/hiding/eye for hiding.png")
+const EscapeStory := preload("res://Scenes/escape_story.gd")
+const Checkpoint := preload("res://Scenes/checkpoint.gd")
 
 const ARROW_KEYS := [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT]
 const TARGET := Vector2(486, 501)
@@ -29,6 +31,7 @@ const TEACHER := "TEACHER'S OFFICE"
 const LIBRARY_NAME := "LIBRARY"
 
 var game
+var escape: EscapeStory
 var stage := Stage.FREE_PLAY
 var active: bool:
 	get:
@@ -39,6 +42,9 @@ var cinematic: bool:
 var current_room := ""
 var has_key := false
 var has_beads := false
+var prayer_previous_stage: Stage
+var prayer_previous_portrait: Texture2D
+var inventory_buttons: Array[Button] = []
 var arrow := -1
 var arrow_x := 0.0
 var arrow_delay := 0.0
@@ -93,8 +99,8 @@ func prepare(scene: Node2D) -> void:
 	_label(warning, 26)
 	warning.add_theme_color_override("font_color", RED)
 	warning.text = "she is coming, HIDE"
-	_place(instructions, Rect2(220, 545, 530, 44))
-	_label(instructions, 18)
+	_place(instructions, Rect2(615, 72, 318, 82))
+	_label(instructions, 16)
 	instructions.add_theme_stylebox_override("normal", _solid_box(Color("#151515"), Color("#5c5c5c")))
 	_place(meter, Rect2(306, 595, 360, 20))
 	meter.show_percentage = false
@@ -111,25 +117,60 @@ func prepare(scene: Node2D) -> void:
 	_add_item(key_item, 0, "KEY", "Teacher's office key")
 	_add_item(bead_item, 1, "BEADS", "Use prayer beads")
 	bead_item.pressed.connect(_start_prayer)
-	hud.inventory.pressed.connect(_refresh_items)
-	hud.files.pressed.connect(_refresh_items)
-	hud.get_node("HUD/Hide").pressed.connect(_start_hiding)
-	hud.get_node("HUD/Pray").pressed.connect(_start_prayer)
+	escape = EscapeStory.new()
+	add_child(escape)
+	escape.prepare(self)
 
 
 func begin() -> void:
 	stage = Stage.OUTSIDE
 	game._set_character_movement(false)
-	game.konna.hide()
-	game.konna.collision_layer = 0
-	game.konna.add_collision_exception_with(game.player)
+	_hide_konna()
 	_cinematic(OUTSIDE, Rect2(0, 0, 1280, 720))
 	next.show()
 	next.grab_focus()
 
 
+func checkpoint_data() -> Dictionary:
+	var data: Dictionary = escape.checkpoint_data()
+	var inventory: Array = data["inventory"]
+	if has_key:
+		inventory.append("key")
+	if has_beads:
+		inventory.append("beads")
+	data["health"] = health().value
+	data["sanity"] = sanity().value
+	return data
+
+
+func restore_checkpoint(data: Dictionary) -> void:
+	var point: int = data["point"]
+	if point == Checkpoint.Point.HALLWAY:
+		stage = Stage.FIND_OFFICE
+	elif point == Checkpoint.Point.KEY:
+		stage = Stage.KEY_TAKEN
+	else:
+		stage = Stage.COMPLETE
+		escape.restore_checkpoint(data)
+		_portrait(INJURED if point == Checkpoint.Point.LIBRARY else EscapeStory.SCARED)
+	has_key = "key" in data["inventory"]
+	has_beads = "beads" in data["inventory"]
+	health().value = data["health"]
+	sanity().value = data["sanity"]
+	_hide_konna()
+	_refresh_items()
+
+
+func _hide_konna() -> void:
+	game.konna.hide()
+	game.konna.collision_layer = 0
+	game.konna.add_collision_exception_with(game.player)
+
+
 func allow_door(title: String) -> bool:
-	if stage in [Stage.FREE_PLAY, Stage.COMPLETE]:
+	if stage == Stage.COMPLETE:
+		return escape.allow_door(title)
+	if stage == Stage.FREE_PLAY:
 		return true
 	if title == TEACHER:
 		if not has_key:
@@ -139,21 +180,40 @@ func allow_door(title: String) -> bool:
 			return false
 	if title == PRINCIPAL and stage in [Stage.FIND_KEY, Stage.KEY_TAKEN]:
 		return true
-	if title == LIBRARY_NAME and stage == Stage.FIND_LIBRARY:
+	if title == LIBRARY_NAME and stage in [Stage.FIND_LIBRARY, Stage.READY_TO_PRAY, Stage.NEED_HIDE]:
+		return true
+	if stage in [Stage.READY_TO_PRAY, Stage.NEED_HIDE] and title != TEACHER:
 		return true
 	_notice("The room is not accessible yet.")
 	return false
 
 
 func allow_stairs(destination: int) -> bool:
+	if destination < 2 and stage in [Stage.READY_TO_PRAY, Stage.NEED_HIDE]:
+		return true
 	if stage in [Stage.FREE_PLAY, Stage.COMPLETE] or (destination < 2 and stage < Stage.AMBUSH):
 		return true
 	_notice("Reach the library first." if stage == Stage.FIND_LIBRARY else "This route is not accessible yet.")
 	return false
 
 
+func objective() -> String:
+	match stage:
+		Stage.FIND_OFFICE: return "Check the teacher's office upstairs."
+		Stage.FIND_KEY: return "Find the key in the principal's office."
+		Stage.KEY_TAKEN: return "Leave the principal's office."
+		Stage.FIND_LIBRARY: return "Get to the library."
+		Stage.FIND_BEADS: return "Find the prayer beads."
+		Stage.READY_TO_PRAY, Stage.PRAYING: return "Use the prayer beads from your inventory in a room."
+		Stage.NEED_HIDE: return "Hide behind the library bookshelves."
+		Stage.WAITING, Stage.HIDING, Stage.EYE_STILL: return "Stay hidden."
+		Stage.SAFE_TO_LEAVE: return "Leave the hiding spot."
+		Stage.COMPLETE: return escape.objective()
+	return "Explore the school."
+
+
 func konna_moves() -> bool:
-	return stage in [Stage.FREE_PLAY, Stage.FIND_LIBRARY]
+	return stage in [Stage.FREE_PLAY, Stage.FIND_LIBRARY] or escape.konna_moves()
 
 
 func room_entered(title: String) -> void:
@@ -165,7 +225,10 @@ func room_entered(title: String) -> void:
 		stage = Stage.FIND_BEADS
 		game.konna.hide()
 		_show_hotspot(Rect2(808, 386, 69, 50), "Pick up the prayer beads")
-	_refresh_actions()
+	elif title == LIBRARY_NAME and stage == Stage.NEED_HIDE:
+		_show_hiding_prompt()
+	elif stage == Stage.COMPLETE:
+		escape.room_entered(title)
 
 
 func room_left() -> void:
@@ -173,11 +236,12 @@ func room_left() -> void:
 	hotspot.hide()
 	warning.hide()
 	status.hide()
-	_refresh_actions()
+	if stage == Stage.COMPLETE:
+		escape.room_left()
 
 
 func blocks_room_exit() -> bool:
-	return current_room == LIBRARY_NAME and stage >= Stage.FIND_BEADS and stage < Stage.COMPLETE
+	return stage == Stage.PRAYING or (current_room == LIBRARY_NAME and stage in [Stage.FIND_BEADS, Stage.NEED_HIDE, Stage.WAITING, Stage.HIDING, Stage.EYE_STILL, Stage.SAFE_TO_LEAVE]) or escape.blocks_exit()
 
 
 func allow_room_exit() -> bool:
@@ -191,11 +255,13 @@ func ambush_pending() -> bool:
 func play_ambush() -> void:
 	stage = Stage.AMBUSH
 	await hud.transition_to(_stage_ambush)
-	var reveal := create_tween().set_parallel()
-	reveal.tween_property(picture, "modulate:a", 1.0, 0.55)
-	reveal.tween_property(dialogue, "modulate:a", 1.0, 0.55)
+	await get_tree().create_timer(1.5 - hud.FADE_SECONDS - hud.FADE_BLACK_HOLD, false).timeout
+	var reveal := create_tween()
+	reveal.tween_property(picture, "modulate:a", 1.0, 1.0)
 	await reveal.finished
-	await get_tree().create_timer(2.35, false).timeout
+	await get_tree().create_timer(1.0, false).timeout
+	dialogue.show()
+	await get_tree().create_timer(3.0, false).timeout
 	picture.hide()
 	dialogue.hide()
 	slash_progress = 0.0
@@ -208,7 +274,7 @@ func play_ambush() -> void:
 	sanity().value = 24
 	_portrait(INJURED)
 	stage = Stage.FIND_LIBRARY
-	game.konna.global_position = game.school.to_global(Vector2(300, 270))
+	game.konna.global_position = game.player.global_position + Vector2(26, -245)
 	game.konna.reset_physics_interpolation()
 	game.konna.show()
 	await hud.transition_to(backdrop.hide)
@@ -234,6 +300,9 @@ func _advance_intro() -> void:
 		picture.hide()
 		backdrop.hide()
 		game._set_character_movement(true)
+		game.save_checkpoint(Checkpoint.Point.HALLWAY)
+	elif escape.step == EscapeStory.Step.ENDING:
+		hud._quit_to_main_menu()
 
 
 func _stage_ambush() -> void:
@@ -245,8 +314,7 @@ func _stage_ambush() -> void:
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.modulate.a = 0.0
 	dialogue.text = "Do i look pretty to you?"
-	dialogue.modulate.a = 0.0
-	dialogue.show()
+	dialogue.hide()
 
 
 func _cinematic(texture: Texture2D, area: Rect2) -> void:
@@ -267,6 +335,7 @@ func _use_hotspot() -> void:
 			stage = Stage.KEY_TAKEN
 			_open_inventory()
 			_notice("Picked up the teacher's office key.")
+			game.save_checkpoint(Checkpoint.Point.KEY)
 		Stage.FIND_BEADS:
 			has_beads = true
 			stage = Stage.READY_TO_PRAY
@@ -276,15 +345,20 @@ func _use_hotspot() -> void:
 			_start_hiding()
 		Stage.SAFE_TO_LEAVE:
 			_leave_hiding()
-	_refresh_actions()
+		Stage.COMPLETE:
+			escape.take_pickup()
+	hud._refresh_return()
 
 
 func _start_prayer() -> void:
-	if stage != Stage.READY_TO_PRAY or current_room != LIBRARY_NAME or hud.transitioning:
+	if not has_beads or current_room.is_empty() or hud.transitioning or escape.blocks_exit() or stage not in [Stage.READY_TO_PRAY, Stage.COMPLETE]:
 		if has_beads and current_room.is_empty():
-			_notice("You can only pray in the library.")
+			_notice("You can only pray in a room.")
 		return
+	prayer_previous_stage = stage
+	prayer_previous_portrait = hud.get_node("HUD/Portrait").texture
 	stage = Stage.PRAYING
+	hud._refresh_return()
 	status.hide()
 	_portrait(PRAYING)
 	meter.value = 20
@@ -293,7 +367,6 @@ func _start_prayer() -> void:
 	instructions.show()
 	arrow = -1
 	arrow_delay = 0.18
-	_refresh_actions()
 
 
 func _prayer_result(correct: bool) -> void:
@@ -303,14 +376,14 @@ func _prayer_result(correct: bool) -> void:
 	if meter.value < 100:
 		return
 	sanity().value += 55
-	_portrait(INJURED)
+	hud.get_node("HUD/Portrait").texture = prayer_previous_portrait
 	meter.hide()
 	instructions.hide()
-	stage = Stage.NEED_HIDE
+	stage = Stage.NEED_HIDE if prayer_previous_stage == Stage.READY_TO_PRAY else prayer_previous_stage
 	marks.queue_redraw()
-	warning.show()
-	_show_hotspot(Rect2(243, 150, 222, 218), "Hide behind the bookshelves")
-	_refresh_actions()
+	if stage == Stage.NEED_HIDE and current_room == LIBRARY_NAME:
+		_show_hiding_prompt()
+	hud._refresh_return()
 
 
 func _start_hiding() -> void:
@@ -319,16 +392,14 @@ func _start_hiding() -> void:
 	stage = Stage.WAITING
 	hotspot.hide()
 	warning.hide()
-	_refresh_actions()
-	hud.art.texture = EMPTY_HIDE
+	hud.art.texture = START_HIDE
 	await get_tree().create_timer(1.5, false).timeout
 	stage = Stage.HIDING
-	hud.art.texture = START_HIDE
 	eye.position = EYE_CENTER - eye.size * 0.5
 	eye.show()
 	meter.value = 0
 	meter.show()
-	instructions.text = "Tap SPACE repeatedly to stay hidden."
+	instructions.text = "Mash SPACE quickly to stay hidden."
 	instructions.show()
 
 
@@ -351,9 +422,11 @@ func _finish_hiding() -> void:
 
 func _leave_hiding() -> void:
 	stage = Stage.COMPLETE
+	escape.begin()
 	hud.art.texture = LIBRARY
 	hud._refresh_return()
 	_notice("She left. You can leave the library.")
+	game.save_checkpoint(Checkpoint.Point.LIBRARY)
 
 
 func _input(event: InputEvent) -> void:
@@ -414,6 +487,8 @@ func _draw_marks() -> void:
 					marks.draw_arc(point, 3.4, 0, TAU, 10, white, 2.0, true)
 			Stage.NEED_HIDE:
 				marks.draw_rect(hotspot.get_rect(), white, false, 3.0)
+			Stage.COMPLETE:
+				escape.draw_pickup(center, white)
 	if stage == Stage.PRAYING:
 		marks.draw_rect(Rect2(271, 446, 584, 107), Color(0, 0, 0, 0.84))
 		marks.draw_arc(TARGET, HIT_RADIUS, 0, TAU, 48, Color("#e3d188"), 4.0, true)
@@ -446,22 +521,32 @@ func _show_hotspot(rect: Rect2, tooltip: String) -> void:
 	hotspot.show()
 
 
-func _refresh_actions() -> void:
-	for action in ["Hide", "Pray"]:
-		var button: Button = hud.get_node("HUD/" + action)
-		button.visible = stage == (Stage.NEED_HIDE if action == "Hide" else Stage.READY_TO_PRAY)
-		button.disabled = not button.visible
+func _show_hiding_prompt() -> void:
+	warning.show()
+	_show_hotspot(Rect2(243, 150, 222, 218), "Hide behind the bookshelves")
 
 
 func _open_inventory() -> void:
-	hud.inventory.set_pressed_no_signal(true)
-	hud._toggle_slots(hud.inventory)
 	_refresh_items()
+	escape._refresh_items()
 
 
 func _refresh_items() -> void:
-	key_item.visible = has_key and hud.inventory.button_pressed
-	bead_item.visible = has_beads and hud.inventory.button_pressed
+	key_item.visible = has_key
+	bead_item.visible = has_beads
+	_pack_inventory.call_deferred()
+
+
+func _pack_inventory() -> void:
+	var index := 0
+	for button in inventory_buttons:
+		if not button.visible:
+			continue
+		var slot: Control = hud.slots.get_child(index)
+		if button.get_parent() != slot:
+			button.reparent(slot, false)
+			button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		index += 1
 
 
 func _portrait(texture: Texture2D) -> void:
@@ -477,8 +562,10 @@ func _notice(text: String) -> void:
 	status.show()
 
 
-func _add_item(button: Button, slot: int, text: String, tooltip: String) -> void:
-	hud.slots.get_child(slot).add_child(button)
+func _add_item(button: Button, _slot: int, text: String, tooltip: String) -> void:
+	hud.slots.get_child(0).add_child(button)
+	inventory_buttons.append(button)
+	button.focus_mode = Control.FOCUS_NONE
 	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.text = text
 	button.tooltip_text = tooltip

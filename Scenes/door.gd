@@ -72,6 +72,11 @@ func open() -> void:
 	sprite.play()
 
 
+func restore_open_pose() -> void:
+	sprite.frame = sprite.sprite_frames.get_frame_count(sprite.animation) - 1
+	opened = true
+
+
 func close() -> void:
 	opened = false
 	sprite.play_backwards()
