@@ -200,12 +200,12 @@ func allow_stairs(destination: int) -> bool:
 func objective() -> String:
 	match stage:
 		Stage.FIND_OFFICE: return "Check the teacher's office upstairs."
-		Stage.FIND_KEY: return "Find the key in the principal's office."
+		Stage.FIND_KEY: return "Search for a key."
 		Stage.KEY_TAKEN: return "Leave the principal's office."
-		Stage.FIND_LIBRARY: return "Get to the library."
-		Stage.FIND_BEADS: return "Find the prayer beads."
+		Stage.FIND_LIBRARY: return "Find somewhere safe."
+		Stage.FIND_BEADS: return "Search the library."
 		Stage.READY_TO_PRAY, Stage.PRAYING: return "Use the prayer beads from your inventory in a room."
-		Stage.NEED_HIDE: return "Hide behind the library bookshelves."
+		Stage.NEED_HIDE: return "Find somewhere to hide."
 		Stage.WAITING, Stage.HIDING, Stage.EYE_STILL: return "Stay hidden."
 		Stage.SAFE_TO_LEAVE: return "Leave the hiding spot."
 		Stage.COMPLETE: return escape.objective()
@@ -274,7 +274,7 @@ func play_ambush() -> void:
 	sanity().value = 24
 	_portrait(INJURED)
 	stage = Stage.FIND_LIBRARY
-	game.konna.global_position = game.player.global_position + Vector2(26, -245)
+	game.konna.global_position = game.player.global_position + Vector2(26, -310)
 	game.konna.reset_physics_interpolation()
 	game.konna.show()
 	await hud.transition_to(backdrop.hide)

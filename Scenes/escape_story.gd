@@ -50,6 +50,7 @@ var ladder_floor := 2
 var carrying := false
 var ladder_placed := false
 var ladder_vertical := true
+var fence_inspected := false
 var carry_direction := Vector2.DOWN
 var respawn_left := 0.0
 var hit_cooldown := 0.0
@@ -102,6 +103,7 @@ func checkpoint_data() -> Dictionary:
 		"ladder_position": ladder_position,
 		"ladder_floor": ladder_floor,
 		"ladder_vertical": ladder_vertical,
+		"ladder_flip": Vector2i(int(ladder.flip_h), int(ladder.flip_v)),
 	}
 
 
@@ -126,6 +128,10 @@ func restore_checkpoint(data: Dictionary) -> void:
 	ladder_position = data.get("ladder_position", ladder_position)
 	ladder_floor = data.get("ladder_floor", ladder_floor)
 	ladder_vertical = data.get("ladder_vertical", ladder_vertical)
+	var flip: Vector2i = data.get("ladder_flip", Vector2i.ZERO)
+	ladder.flip_h = bool(flip.x)
+	ladder.flip_v = bool(flip.y)
+	fence_inspected = point == Checkpoint.Point.FENCE
 	for id: String in items:
 		items[id].set_meta(&"owned", id in data["inventory"])
 	_refresh_items()
@@ -136,7 +142,7 @@ func room_left() -> void:
 	pickup = ""
 	_clear_room_button()
 	if step == Step.INFIRMARY:
-		opening._notice("Head upstairs to the infirmary.")
+		opening._notice("You need to stop the bleeding.")
 	if step == Step.INACTIVE or step == Step.ENDING or respawn_left > 0:
 		return
 	if not game.konna.visible:
@@ -184,7 +190,7 @@ func allow_door(title: String) -> bool:
 					opening._refresh_items()
 					opening._notice("Used the teacher's office key.")
 				return true
-			opening._notice("Visit the infirmary and stop the bleeding first.")
+			opening._notice("You should treat your injury first.")
 			return false
 		LOUNGE:
 			if step >= Step.CODE:
@@ -204,7 +210,7 @@ func allow_door(title: String) -> bool:
 func allow_portal(title: String) -> bool:
 	if title == GATE:
 		return has_exams
-	return title != FENCE or step == Step.FENCE
+	return title != FENCE or step in [Step.CUTTER, Step.FENCE]
 
 
 func room_entered(title: String) -> void:
@@ -233,14 +239,17 @@ func room_entered(title: String) -> void:
 		GATE:
 			if step == Step.EXAMS:
 				step = Step.PIN
-			opening._notice("The main gate is bolted from outside." if step >= Step.CUTTER else "The main gate is locked. Find a hair pin in Classroom 2.")
+			opening._notice("The main gate is bolted from outside." if step >= Step.CUTTER else "The main gate is locked. Find a way to unlock the main gate.")
 			if step == Step.LOCK:
 				_make_room_button("PICK LOCK", Rect2(669, 420, 170, 48), _use_pin)
 		FENCE:
-			if step == Step.FENCE:
+			fence_inspected = true
+			if step == Step.CUTTER:
+				opening._notice("There might be a way out past this fence.")
+			elif step == Step.FENCE:
 				_make_room_button("CUT FENCE", Rect2(669, 420, 170, 48), _use_cutter)
 			else:
-				opening._notice("The fence is cut. Bring the ladder from the right wing.")
+				opening._notice("The fence is cut. Find a way to get down safely.")
 
 
 func _spot(kind: String, rect: Rect2, hint: String) -> void:
@@ -255,7 +264,7 @@ func take_pickup() -> void:
 			_pick_up("bandage", "Select the bandages to treat the injury.")
 		"office_note":
 			has_file = true
-			_pick_up("file", "The keypad code is filed in the teacher's lounge.")
+			_pick_up("file", "The keypad code is filed somewhere on the first floor.")
 		"passcode":
 			has_file = true
 			knows_code = true
@@ -265,7 +274,7 @@ func take_pickup() -> void:
 			_pick_up("pin", "Take the hair pin to the main gate.")
 		"cutter":
 			step = Step.FENCE
-			_pick_up("cutter", "Use the cutter at the rooftop fence.")
+			_pick_up("cutter", "The cutter might get through a barrier.")
 	pickup = ""
 
 
@@ -275,17 +284,17 @@ func blocks_exit() -> bool:
 
 func objective() -> String:
 	match step:
-		Step.INFIRMARY: return "Find bandages in the infirmary upstairs."
+		Step.INFIRMARY: return "Find something to stop the bleeding."
 		Step.BANDAGE: return "Use the bandages from your inventory in a room."
 		Step.OFFICE: return "Unlock the teacher's office."
 		Step.CODE:
-			return "Enter the code and take the exam papers." if knows_code else "Find the passcode in the teacher's lounge."
-		Step.EXAMS: return "Find a way out. Check the main gate."
-		Step.PIN: return "Find a hair pin in Classroom 2."
+			return "Enter the code and take the exam papers." if knows_code else "Find the passcode in one of the first-floor rooms."
+		Step.EXAMS: return "Find a way out of the school."
+		Step.PIN: return "Find a way to unlock the main gate."
 		Step.LOCK: return "Use the hair pin at the main gate."
-		Step.CUTTER: return "Find the cutter in the storage room."
-		Step.FENCE: return "Cut the fence at the center of the rooftop."
-		Step.LADDER: return "Climb down the ladder to escape." if ladder_placed else "Bring the rooftop ladder to the cut fence."
+		Step.CUTTER: return "Find a way to cut the fence." if fence_inspected else "Find another way to escape."
+		Step.FENCE: return "Use the cutter on the fence." if fence_inspected else "Find another way to escape."
+		Step.LADDER: return "Climb down the ladder to escape." if ladder_placed else "Find a way to get down from the fence."
 	return "Escape from the school."
 
 
@@ -321,7 +330,7 @@ func _read_file() -> void:
 		return
 	_open_panel(Rect2(265, 182, 443, 290), "STAFF FILE")
 	var detail := Label.new()
-	detail.text = "Teacher's office keypad\n\n" + passcode if knows_code else "The keypad code is filed in the teacher's lounge."
+	detail.text = "Teacher's office keypad\n\n" + passcode if knows_code else "The keypad code is filed somewhere on the first floor."
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel_content.add_child(detail)
@@ -455,7 +464,7 @@ func _use_cutter() -> void:
 		if _start_challenge(Challenge.CUT, 0):
 			opening.instructions.text = "Tap SPACE repeatedly to cut the fence."
 	elif step == Step.FENCE:
-		opening._notice("Use the cutter at the rooftop fence.")
+		opening._notice("The cutter might get through a barrier.")
 
 
 func _start_challenge(kind: Challenge, initial: float) -> bool:
@@ -534,12 +543,12 @@ func _score(points: float) -> void:
 			opening._notice("The bleeding has stopped. Find the teacher's office.")
 		Challenge.PICK:
 			step = Step.CUTTER
-			opening._notice("The lock opened, but the gate is bolted from outside. Find a cutter in storage.")
+			opening._notice("The lock opened, but the gate is bolted from outside. Find another way to escape.")
 			game.save_checkpoint(Checkpoint.Point.GATE)
 		Challenge.CUT:
 			step = Step.LADDER
 			route_marks.queue_redraw()
-			opening._notice("You cut the fence. Bring a ladder before climbing down.")
+			opening._notice("The fence is open. It’s too far to jump.")
 			game.save_checkpoint(Checkpoint.Point.FENCE)
 	hud._refresh_return()
 
@@ -631,7 +640,7 @@ func _physics_process(delta: float) -> void:
 
 
 func hall_interact() -> bool:
-	if step < Step.FENCE or step >= Step.ENDING:
+	if step < Step.CUTTER or step >= Step.ENDING:
 		return false
 	var point: Vector2 = game.school.to_local(game.player.global_position)
 	var floor_index: int = game.school.current_floor
@@ -644,12 +653,14 @@ func hall_interact() -> bool:
 			ladder_placed = true
 			ladder_position = Map.ROOF_FENCE
 			ladder_vertical = true
+			ladder.flip_h = false
+			ladder.flip_v = false
 			opening._notice("Ladder placed. Walk down to escape.")
 		else:
 			ladder_position = point
 		_update_ladder()
 		return true
-	if not ladder_placed and floor_index == ladder_floor and point.distance_to(ladder_position) <= 83.0:
+	if step >= Step.FENCE and not ladder_placed and floor_index == ladder_floor and point.distance_to(ladder_position) <= 83.0:
 		carrying = true
 		game.player.speed_multiplier = 0.5
 		opening._notice("Carrying the ladder. Press E to put it down.")
@@ -657,12 +668,12 @@ func hall_interact() -> bool:
 		return true
 	if not near_fence:
 		return false
-	if step == Step.FENCE:
+	if step in [Step.CUTTER, Step.FENCE]:
 		for portal: Dictionary in game.school.portals:
 			if portal["title"] == FENCE:
 				game._activate_portal(portal, floor_index)
 				return true
-	opening._notice("Walk down to escape." if ladder_placed else "Bring the ladder from the right wing.")
+	opening._notice("Walk down to escape." if ladder_placed else "Find a way to get down safely.")
 	return true
 
 
@@ -675,6 +686,8 @@ func _update_ladder() -> void:
 		if not movement.is_zero_approx():
 			carry_direction = movement.normalized()
 			ladder_vertical = not is_zero_approx(movement.y)
+			ladder.flip_h = movement.x < 0.0
+			ladder.flip_v = movement.y < 0.0
 		ladder.global_position = game.player.global_position - carry_direction * 110.0
 	else:
 		ladder.global_position = game.school.to_global(ladder_position)
