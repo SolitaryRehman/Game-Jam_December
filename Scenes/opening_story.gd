@@ -20,6 +20,18 @@ const EYE := preload("res://Assets/hiding/eye for hiding.png")
 const EscapeStory := preload("res://Scenes/escape_story.gd")
 const Checkpoint := preload("res://Scenes/checkpoint.gd")
 
+const ITEM_ART := {
+	"KEY": preload("res://Assets/Items/key.png"),
+	"BEADS": preload("res://Assets/Items/prayer beads.png"),
+	"BANDAGE": preload("res://Assets/Items/bandages.png"),
+	"PIN": preload("res://Assets/Items/hair pin.png"),
+	"CUTTER": preload("res://Assets/Items/cutter.png"),
+}
+
+var item_icons: Dictionary = {}
+var item_outlines: Dictionary = {}
+var hotspot_item := ""
+
 const ARROW_KEYS := [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT]
 const TARGET := Vector2(486, 501)
 const HIT_RADIUS := 35.0
@@ -104,6 +116,7 @@ func prepare(scene: Node2D) -> void:
 	instructions.add_theme_stylebox_override("normal", _solid_box(Color("#151515"), Color("#5c5c5c")))
 	_place(meter, Rect2(306, 595, 360, 20))
 	meter.show_percentage = false
+	meter.step = 0.0
 	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.add_theme_stylebox_override("background", _solid_box(Color("#111111"), Color.WHITE))
 	meter.add_theme_stylebox_override("fill", _solid_box(Color("#f3efe5"), Color.WHITE))
@@ -114,6 +127,7 @@ func prepare(scene: Node2D) -> void:
 	iris.atlas = EYE
 	iris.region = Rect2(EYE.get_image().get_used_rect())
 	eye.texture = iris
+	_prepare_item_art()
 	_add_item(key_item, 0, "KEY", "Teacher's office key")
 	_add_item(bead_item, 1, "BEADS", "Use prayer beads")
 	bead_item.pressed.connect(_start_prayer)
@@ -220,11 +234,11 @@ func room_entered(title: String) -> void:
 	current_room = title
 	status.hide()
 	if title == PRINCIPAL and stage == Stage.FIND_KEY:
-		_show_hotspot(Rect2(754, 168, 58, 46), "Pick up the key")
+		_show_hotspot(Rect2(754, 168, 58, 46), "Pick up the key", "KEY")
 	elif title == LIBRARY_NAME and stage == Stage.FIND_LIBRARY:
 		stage = Stage.FIND_BEADS
 		game.konna.hide()
-		_show_hotspot(Rect2(808, 386, 69, 50), "Pick up the prayer beads")
+		_show_hotspot(Rect2(808, 386, 69, 50), "Pick up the prayer beads", "BEADS")
 	elif title == LIBRARY_NAME and stage == Stage.NEED_HIDE:
 		_show_hiding_prompt()
 	elif stage == Stage.COMPLETE:
@@ -288,6 +302,10 @@ func health() -> ProgressBar:
 
 func sanity() -> ProgressBar:
 	return hud.get_node("HUD/SanityBar")
+
+
+func stress() -> float:
+	return 1.0 - clampf(sanity().value / 100.0, 0.0, 1.0)
 
 
 func _advance_intro() -> void:
@@ -370,7 +388,7 @@ func _start_prayer() -> void:
 
 
 func _prayer_result(correct: bool) -> void:
-	meter.value = clampf(meter.value + (5.0 if correct else -7.0), 0, 100)
+	meter.value += lerpf(5.0, 3.5, stress()) if correct else -lerpf(7.0, 9.0, stress())
 	arrow = -1
 	arrow_delay = 0.17
 	if meter.value < 100:
@@ -392,15 +410,22 @@ func _start_hiding() -> void:
 	stage = Stage.WAITING
 	hotspot.hide()
 	warning.hide()
+	hud.art.texture = EMPTY_HIDE
+	await get_tree().create_timer(1.0, false).timeout
 	hud.art.texture = START_HIDE
-	await get_tree().create_timer(1.5, false).timeout
+	var resting_offset: Vector2 = hud.offset
+	var shake := create_tween()
+	shake.tween_property(hud, "offset", resting_offset + Vector2(5, -2), 0.035)
+	shake.tween_property(hud, "offset", resting_offset + Vector2(-4, 2), 0.045)
+	shake.tween_property(hud, "offset", resting_offset, 0.06)
+	instructions.text = "Mash SPACE quickly to stay hidden."
+	instructions.show()
+	meter.value = 0
+	meter.show()
+	await get_tree().create_timer(1.0, false).timeout
 	stage = Stage.HIDING
 	eye.position = EYE_CENTER - eye.size * 0.5
 	eye.show()
-	meter.value = 0
-	meter.show()
-	instructions.text = "Mash SPACE quickly to stay hidden."
-	instructions.show()
 
 
 func _finish_hiding() -> void:
@@ -439,7 +464,7 @@ func _input(event: InputEvent) -> void:
 	elif stage == Stage.HIDING and event.keycode == KEY_SPACE:
 		get_viewport().set_input_as_handled()
 		if not event.echo:
-			meter.value += 5
+			meter.value += lerpf(3.5, 2.5, stress())
 			if meter.value >= 100:
 				_finish_hiding()
 
@@ -451,7 +476,7 @@ func _process(delta: float) -> void:
 			status.hide()
 	if stage == Stage.PRAYING:
 		if arrow >= 0:
-			arrow_x -= ARROW_SPEED * delta
+			arrow_x -= ARROW_SPEED * lerpf(1.0, 1.18, stress()) * delta
 			if arrow_x < TARGET.x - HIT_RADIUS:
 				_prayer_result(false)
 		else:
@@ -460,6 +485,7 @@ func _process(delta: float) -> void:
 				arrow = randi_range(0, ARROW_KEYS.size() - 1)
 				arrow_x = 810.0
 	if stage == Stage.HIDING:
+		meter.value -= lerpf(3.0, 5.5, stress()) * delta
 		jitter_time += delta * 45.0
 		var jitter := Vector2(sin(jitter_time * 2.6), cos(jitter_time * 1.7))
 		eye.position = EYE_CENTER - eye.size * 0.5 + jitter * 17.0 * (1.0 - meter.value / 100.0)
@@ -473,22 +499,20 @@ func _draw_marks() -> void:
 	var white := Color(1, 1, 1, pulse)
 	if hotspot.visible and hotspot.flat:
 		var center := hotspot.get_rect().get_center()
-		match stage:
-			Stage.FIND_KEY:
-				marks.draw_arc(center - Vector2(11, 2), 8.0, 0, TAU, 16, Color.BLACK, 7.0, true)
-				marks.draw_arc(center - Vector2(11, 2), 8.0, 0, TAU, 16, white, 3.0, true)
-				var teeth := PackedVector2Array([center - Vector2(2, 2), center + Vector2(18, -2), center + Vector2(18, 5), center + Vector2(13, 5), center + Vector2(13, 1), center + Vector2(6, 1), center + Vector2(6, 6)])
-				marks.draw_polyline(teeth, Color.BLACK, 7.0, true)
-				marks.draw_polyline(teeth, white, 3.0, true)
-			Stage.FIND_BEADS:
-				for index in 12:
-					var point := center + Vector2.from_angle(index * TAU / 12.0) * Vector2(20, 13)
-					marks.draw_circle(point, 4.7, Color.BLACK)
-					marks.draw_arc(point, 3.4, 0, TAU, 10, white, 2.0, true)
-			Stage.NEED_HIDE:
-				marks.draw_rect(hotspot.get_rect(), white, false, 3.0)
-			Stage.COMPLETE:
-				escape.draw_pickup(center, white)
+		if item_icons.has(hotspot_item):
+			var bounds := hotspot.get_rect().grow(-5.0)
+			var icon: Texture2D = item_icons[hotspot_item]
+			var image_size := icon.get_size()
+			var fitted := image_size * minf(bounds.size.x / image_size.x, bounds.size.y / image_size.y)
+			var area := Rect2(center - fitted * 0.5, fitted)
+			for index in 8:
+				var offset := Vector2.from_angle(index * TAU / 8.0) * 2.0
+				marks.draw_texture_rect(item_outlines[hotspot_item], Rect2(area.position + offset, area.size), false, white)
+			marks.draw_texture_rect(icon, area, false)
+		elif stage == Stage.NEED_HIDE:
+			marks.draw_rect(hotspot.get_rect(), white, false, 3.0)
+		elif stage == Stage.COMPLETE:
+			escape.draw_pickup(center, white)
 	if stage == Stage.PRAYING:
 		marks.draw_rect(Rect2(271, 446, 584, 107), Color(0, 0, 0, 0.84))
 		marks.draw_arc(TARGET, HIT_RADIUS, 0, TAU, 48, Color("#e3d188"), 4.0, true)
@@ -512,7 +536,8 @@ func _draw_marks() -> void:
 			marks.draw_colored_polygon(sweep, Color(RED, 1.0 - smoothstep(0.62, 1.0, slash_progress)))
 
 
-func _show_hotspot(rect: Rect2, tooltip: String) -> void:
+func _show_hotspot(rect: Rect2, tooltip: String, item := "") -> void:
+	hotspot_item = item
 	hotspot.position = rect.position
 	hotspot.size = rect.size
 	hotspot.tooltip_text = tooltip
@@ -562,12 +587,39 @@ func _notice(text: String) -> void:
 	status.show()
 
 
+func _prepare_item_art() -> void:
+	for name: String in ITEM_ART:
+		var image: Image = ITEM_ART[name].get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		var source_size := Vector2(image.get_size())
+		source_size *= 256.0 / maxf(source_size.x, source_size.y)
+		image.resize(maxi(1, roundi(source_size.x)), maxi(1, roundi(source_size.y)), Image.INTERPOLATE_LANCZOS)
+		for y in image.get_height():
+			for x in image.get_width():
+				if image.get_pixel(x, y).a < 0.06:
+					image.set_pixel(x, y, Color.TRANSPARENT)
+		image = image.get_region(image.get_used_rect())
+		var size := Vector2(image.get_size())
+		size *= 96.0 / maxf(size.x, size.y)
+		image.resize(maxi(1, roundi(size.x)), maxi(1, roundi(size.y)), Image.INTERPOLATE_LANCZOS)
+		item_icons[name] = ImageTexture.create_from_image(image)
+		for y in image.get_height():
+			for x in image.get_width():
+				image.set_pixel(x, y, Color(1, 1, 1, image.get_pixel(x, y).a))
+		item_outlines[name] = ImageTexture.create_from_image(image)
+
+
 func _add_item(button: Button, _slot: int, text: String, tooltip: String) -> void:
 	hud.slots.get_child(0).add_child(button)
 	inventory_buttons.append(button)
 	button.focus_mode = Control.FOCUS_NONE
 	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.text = text
+	if item_icons.has(text):
+		button.icon = item_icons[text]
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.text = ""
 	button.tooltip_text = tooltip
 	button.add_theme_font_size_override("font_size", 12)
 	_style_button(button)

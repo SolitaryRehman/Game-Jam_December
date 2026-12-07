@@ -22,6 +22,7 @@ const HEAL_CENTER := Vector2(486, 333)
 const PICK_CENTER := Vector2(761, 328)
 const HEAL_RADIUS := 98.0
 const PICK_WIDTH := 0.34
+const MIN_PICK_WIDTH := 0.075
 const FLOOR_DELAY := 8.0
 
 var opening
@@ -55,6 +56,7 @@ var carry_direction := Vector2.DOWN
 var respawn_left := 0.0
 var hit_cooldown := 0.0
 var lock_angle := 0.0
+var lock_width := PICK_WIDTH
 var lock_target := 0.0
 var clockwise := true
 var laps_left := 0
@@ -254,7 +256,7 @@ func room_entered(title: String) -> void:
 
 func _spot(kind: String, rect: Rect2, hint: String) -> void:
 	pickup = kind
-	opening._show_hotspot(rect, hint)
+	opening._show_hotspot(rect, hint, kind.to_upper())
 
 
 func take_pickup() -> void:
@@ -453,6 +455,7 @@ func _use_pin() -> void:
 	if step == Step.LOCK and opening.current_room == GATE:
 		if _start_challenge(Challenge.PICK, 0):
 			lock_angle = 0.0
+			lock_width = lerpf(PICK_WIDTH, 0.29, opening.stress())
 			lock_target = randf_range(1.0, TAU - 0.5)
 			opening.instructions.text = "Press SPACE as the pointer crosses the bold mark."
 	elif step == Step.LOCK:
@@ -515,7 +518,7 @@ func _rotation_motion(point: Vector2) -> void:
 		rotation = 0
 		rotation_time = 0.0
 		laps_left -= 1
-		_score(5)
+		_score(lerpf(9.0, 7.0, opening.stress()))
 		if challenge == Challenge.HEAL and laps_left <= 0:
 			clockwise = not clockwise
 			laps_left = randi_range(1, 3)
@@ -571,9 +574,11 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_SPACE and challenge in [Challenge.PICK, Challenge.CUT]:
 			get_viewport().set_input_as_handled()
 			if challenge == Challenge.PICK:
-				_score(25 if absf(wrapf(lock_angle - lock_target, -PI, PI)) <= PICK_WIDTH else -25)
+				var correct := absf(wrapf(lock_angle - lock_target, -PI, PI)) <= lock_width
+				lock_width = clampf(lock_width * (0.7 if correct else 1.15), MIN_PICK_WIDTH, PI - 0.1)
+				_score(lerpf(25.0, 20.0, opening.stress()) if correct else -lerpf(25.0, 30.0, opening.stress()))
 			else:
-				_score(5)
+				_score(lerpf(2.8, 2.2, opening.stress()))
 		elif is_instance_valid(panel) and is_instance_valid(keypad_display):
 			if event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 				_check_code()
@@ -597,15 +602,19 @@ func _process(delta: float) -> void:
 	if step == Step.INACTIVE or step == Step.ENDING:
 		return
 	if challenge == Challenge.PICK:
-		lock_angle = fposmod(lock_angle + delta * 3.4, TAU)
-	elif challenge == Challenge.HEAL and held:
-		idle_turn += delta
-		rotation_time += delta
-		if idle_turn >= 0.75 or rotation_time >= 3.0:
-			idle_turn = 0
-			rotation = 0
-			rotation_time = 0.0
-			_score(-7)
+		lock_angle = fposmod(lock_angle + delta * lerpf(4.5, 5.8, opening.stress()), TAU)
+	elif challenge == Challenge.CUT:
+		opening.meter.value -= lerpf(5.0, 7.0, opening.stress()) * delta
+	elif challenge == Challenge.HEAL:
+		opening.meter.value -= lerpf(1.0, 3.0, opening.stress()) * delta
+		if held:
+			idle_turn += delta
+			rotation_time += delta
+			if idle_turn >= 0.75 or rotation_time >= 3.0:
+				idle_turn = 0
+				rotation = 0
+				rotation_time = 0.0
+				_score(-7)
 	if challenge != Challenge.NONE:
 		opening.marks.queue_redraw()
 	if respawn_left > 0.0:
@@ -751,7 +760,7 @@ func _draw_challenge() -> void:
 	opening.marks.draw_circle(center, radius + 16, Color(0, 0, 0, 0.83), true, -1, true)
 	opening.marks.draw_arc(center, radius, 0, TAU, 80, Color("#e6e1d2"), 3, true)
 	if challenge == Challenge.PICK:
-		opening.marks.draw_arc(center, radius, lock_target - PICK_WIDTH, lock_target + PICK_WIDTH, 24, Color.WHITE, 9, true)
+		opening.marks.draw_arc(center, radius, lock_target - lock_width, lock_target + lock_width, 24, Color.WHITE, 9, true)
 		var direction := Vector2.from_angle(lock_angle)
 		opening.marks.draw_line(center + direction * (radius - 24), center + direction * (radius + 12), Color("#ff3441"), 6, true)
 	else:
@@ -767,23 +776,6 @@ func _draw_challenge() -> void:
 func draw_pickup(center: Vector2, edge: Color) -> void:
 	var ink: Node2D = opening.marks
 	match pickup:
-		"bandage":
-			var wrap := Rect2(center - Vector2(16, 10), Vector2(32, 20))
-			ink.draw_rect(wrap.grow(2), Color.BLACK)
-			ink.draw_rect(wrap, edge, false, 3)
-			for x in [-8, 0, 8]:
-				ink.draw_line(center + Vector2(x - 5, 8), center + Vector2(x + 5, -8), edge, 2)
-		"pin":
-			var pin := PackedVector2Array([center + Vector2(-21, 5), center + Vector2(16, 5), center + Vector2(21, 1), center + Vector2(17, -4), center + Vector2(-21, -4)])
-			ink.draw_polyline(pin, edge, 5, true)
-			ink.draw_polyline(pin, Color.BLACK, 2, true)
-		"cutter":
-			for side in [-1, 1]:
-				var grip := center + Vector2(side * 15, 12)
-				var tip := center + Vector2(-side * 8, -19)
-				ink.draw_line(grip, tip, Color.BLACK, 8, true)
-				ink.draw_line(grip, tip, edge, 3, true)
-			ink.draw_circle(center, 4, Color.WHITE)
 		"passcode", "office_note":
 			var page := Rect2(center - Vector2(12, 16), Vector2(24, 32))
 			ink.draw_rect(page, Color.BLACK)
