@@ -37,8 +37,15 @@ func _loop(source: AudioStreamMP3, initial_volume: float) -> AudioStreamPlayer:
 
 
 func _process(delta: float) -> void:
+	var first_chase_playing := is_instance_valid(game) and game.first_chase_audio.playing
+	wind.stream_paused = first_chase_playing
+	lurker.stream_paused = first_chase_playing
+	if first_chase_playing:
+		return
 	var proximity := 0.0
-	if is_instance_valid(game) and game.story.active and game.konna.visible and not game.room_view.in_room and not game.story.cinematic:
+	if is_instance_valid(game) and game.story.breathing_encounter_active():
+		proximity = 1.0
+	elif is_instance_valid(game) and game.story.active and game.konna.visible and not game.room_view.in_room and not game.story.cinematic:
 		var distance := game.player.global_position.distance_to(game.konna.global_position)
 		proximity = clampf(1.0 - distance / LURKER_RANGE, 0.0, 1.0)
 	wind_gain = move_toward(wind_gain, 0.0 if proximity > 0.0 else 1.0, delta * 3.5)

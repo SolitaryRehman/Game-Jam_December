@@ -36,6 +36,8 @@ const ARROW_KEYS := [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT]
 const TARGET := Vector2(486, 501)
 const HIT_RADIUS := 35.0
 const ARROW_SPEED := 355.0
+const AMBUSH_DIALOGUE := "Do i look pretty to you?"
+const AMBUSH_TEXT_SECONDS := 1.5
 const EYE_CENTER := Vector2(487, 285)
 const RED := Color("#ff333d")
 const PRINCIPAL := "PRINCIPAL'S OFFICE"
@@ -230,12 +232,17 @@ func konna_moves() -> bool:
 	return stage in [Stage.FREE_PLAY, Stage.FIND_LIBRARY] or escape.konna_moves()
 
 
+func breathing_encounter_active() -> bool:
+	return stage in [Stage.WAITING, Stage.HIDING, Stage.EYE_STILL]
+
+
 func room_entered(title: String) -> void:
 	current_room = title
 	status.hide()
 	if title == PRINCIPAL and stage == Stage.FIND_KEY:
 		_show_hotspot(Rect2(754, 168, 58, 46), "Pick up the key", "KEY")
 	elif title == LIBRARY_NAME and stage == Stage.FIND_LIBRARY:
+		game.first_chase_audio.stop()
 		stage = Stage.FIND_BEADS
 		game.konna.hide()
 		_show_hotspot(Rect2(808, 386, 69, 50), "Pick up the prayer beads", "BEADS")
@@ -270,11 +277,21 @@ func play_ambush() -> void:
 	stage = Stage.AMBUSH
 	await hud.transition_to(_stage_ambush)
 	await get_tree().create_timer(1.5 - hud.FADE_SECONDS - hud.FADE_BLACK_HOLD, false).timeout
+	game.first_chase_audio.play()
 	var reveal := create_tween()
-	reveal.tween_property(picture, "modulate:a", 1.0, 1.0)
+	reveal.tween_property(picture, "modulate:a", 1.0, 2.0)
 	await reveal.finished
-	await get_tree().create_timer(1.0, false).timeout
+	await get_tree().create_timer(1.5, false).timeout
 	dialogue.show()
+	var words := AMBUSH_DIALOGUE.split(" ")
+	var text_reveal := create_tween()
+	var character_count := 0
+	for index in words.size():
+		character_count += words[index].length()
+		var delay := 0.0 if index == 0 else AMBUSH_TEXT_SECONDS / (words.size() - 1)
+		text_reveal.tween_callback(dialogue.set_visible_characters.bind(character_count)).set_delay(delay)
+		character_count += 1
+	await text_reveal.finished
 	await get_tree().create_timer(3.0, false).timeout
 	picture.hide()
 	dialogue.hide()
@@ -324,14 +341,11 @@ func _advance_intro() -> void:
 
 
 func _stage_ambush() -> void:
-	game._reveal_hallway()
-	if is_instance_valid(game.room_door):
-		game.room_door.close()
-	game.room_door = null
 	_cinematic(KONNA, Rect2(108, 37, 465, 649))
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.modulate.a = 0.0
-	dialogue.text = "Do i look pretty to you?"
+	dialogue.text = AMBUSH_DIALOGUE
+	dialogue.visible_characters = 0
 	dialogue.hide()
 
 

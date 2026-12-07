@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bjyl1in8d2jjo"
+path="res://.godot/imported/wire cutter.mp3-5d656382b37474d19b9509410b8687bf.mp3str"
+
+[deps]
+
+source_file="res://Assets/sounds/wire cutter.mp3"
+dest_files=["res://.godot/imported/wire cutter.mp3-5d656382b37474d19b9509410b8687bf.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

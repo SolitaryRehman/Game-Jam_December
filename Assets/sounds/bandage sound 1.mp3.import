@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://cngxpl6hgpypx"
+path="res://.godot/imported/bandage sound 1.mp3-83f26439212e79c98876ba32a74ed55c.mp3str"
+
+[deps]
+
+source_file="res://Assets/sounds/bandage sound 1.mp3"
+dest_files=["res://.godot/imported/bandage sound 1.mp3-83f26439212e79c98876ba32a74ed55c.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

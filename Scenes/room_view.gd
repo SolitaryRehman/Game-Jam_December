@@ -6,7 +6,7 @@ signal main_menu_requested
 const PAPER := Color("#f7f6f1")
 const INK := Color("#141414")
 const MUTED_PAPER := Color("#cccac2")
-const FADE_SECONDS := 0.22
+const FADE_SECONDS := 0.33
 const FADE_BLACK_HOLD := 0.04
 const Menu := preload("res://Scenes/menu.gd")
 

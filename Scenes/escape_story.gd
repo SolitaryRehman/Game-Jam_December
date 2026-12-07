@@ -23,6 +23,13 @@ const PICK_CENTER := Vector2(761, 328)
 const HEAL_RADIUS := 98.0
 const PICK_WIDTH := 0.34
 const MIN_PICK_WIDTH := 0.075
+const BANDAGE_SOUNDS := [
+	preload("res://Assets/sounds/bandage sound 1.mp3"),
+	preload("res://Assets/sounds/bandage sound 2.mp3"),
+	preload("res://Assets/sounds/bandage sound 3.mp3"),
+]
+const LOCK_PICK_SOUND := preload("res://Assets/sounds/lock pick.mp3")
+const WIRE_CUT_SOUND := preload("res://Assets/sounds/wire cutter.mp3")
 const FLOOR_DELAY := 8.0
 
 var opening
@@ -518,6 +525,7 @@ func _rotation_motion(point: Vector2) -> void:
 		rotation = 0
 		rotation_time = 0.0
 		laps_left -= 1
+		game.play_minigame_sound(BANDAGE_SOUNDS.pick_random())
 		_score(lerpf(9.0, 7.0, opening.stress()))
 		if challenge == Challenge.HEAL and laps_left <= 0:
 			clockwise = not clockwise
@@ -574,10 +582,12 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_SPACE and challenge in [Challenge.PICK, Challenge.CUT]:
 			get_viewport().set_input_as_handled()
 			if challenge == Challenge.PICK:
+				game.play_minigame_sound(LOCK_PICK_SOUND)
 				var correct := absf(wrapf(lock_angle - lock_target, -PI, PI)) <= lock_width
 				lock_width = clampf(lock_width * (0.7 if correct else 1.15), MIN_PICK_WIDTH, PI - 0.1)
 				_score(lerpf(25.0, 20.0, opening.stress()) if correct else -lerpf(25.0, 30.0, opening.stress()))
 			else:
+				game.play_minigame_sound(WIRE_CUT_SOUND)
 				_score(lerpf(2.8, 2.2, opening.stress()))
 		elif is_instance_valid(panel) and is_instance_valid(keypad_display):
 			if event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
@@ -716,6 +726,7 @@ func _end(safe: bool) -> void:
 	if step == Step.ENDING:
 		return
 	step = Step.ENDING
+	game.first_chase_audio.stop()
 	ending_texture = GOOD if safe else BAD if has_exams else DEATH
 	game._set_character_movement(false)
 	ladder.hide()

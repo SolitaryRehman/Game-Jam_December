@@ -4,6 +4,10 @@ const DOOR_EXIT_SPEED := 235.0
 const DOOR_EXIT_SECONDS := 0.55
 const HallwayCamera := preload("res://Scenes/hallway_camera.gd")
 const Checkpoint := preload("res://Scenes/checkpoint.gd")
+const SchoolLayout := preload("res://Scenes/school.gd")
+const RUNNING := preload("res://Assets/sounds/running sound.mp3")
+const LADDER_WALK := preload("res://Assets/sounds/walking sound.mp3")
+const FIRST_CHASE := preload("res://Assets/sounds/horror chase scene 1.mp3")
 
 @onready var characters: Node2D = $Playfield/Hallway/Characters
 @onready var player: CharacterBody2D = $Playfield/Hallway/Characters/CharacterBody2D
@@ -20,9 +24,18 @@ var exiting_room := false
 var depth_sprites: Array[AnimatedSprite2D] = []
 var frame_bottoms: Dictionary[Texture2D, float] = {}
 var elapsed_time := 0.0
+var running_audio: AudioStreamPlayer
+var ladder_audio: AudioStreamPlayer
+var first_chase_audio := AudioStreamPlayer.new()
+var minigame_audio := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
+	running_audio = _footstep_track(RUNNING)
+	ladder_audio = _footstep_track(LADDER_WALK)
+	first_chase_audio.stream = FIRST_CHASE
+	add_child(first_chase_audio)
+	add_child(minigame_audio)
 	konna.school = school
 	story.prepare(self)
 	camera.school = school
@@ -31,6 +44,30 @@ func _ready() -> void:
 	room_view.return_requested.connect(_return_to_floor)
 	_update_floor_label()
 	camera.snap_to_player()
+
+
+func _footstep_track(source: AudioStreamMP3) -> AudioStreamPlayer:
+	var track := AudioStreamPlayer.new()
+	var loop := source.duplicate() as AudioStreamMP3
+	loop.loop = true
+	track.stream = loop
+	add_child(track)
+	return track
+
+
+func _update_footstep(track: AudioStreamPlayer, moving: bool) -> void:
+	if moving:
+		if track.stream_paused:
+			track.stream_paused = false
+		elif not track.playing:
+			track.play()
+	elif track.playing:
+		track.stream_paused = true
+
+
+func play_minigame_sound(sound: AudioStreamMP3) -> void:
+	minigame_audio.stream = sound
+	minigame_audio.play()
 
 
 func save_checkpoint(point: Checkpoint.Point) -> void:
@@ -90,6 +127,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var moving: bool = not story.cinematic and not room_view.transitioning and not room_view.in_room and player.is_physics_processing() and player.get_real_velocity().length_squared() > 1.0
+	_update_footstep(running_audio, moving and not story.escape.carrying)
+	_update_footstep(ladder_audio, moving and story.escape.carrying)
 	if story.cinematic:
 		return
 	elapsed_time += delta
@@ -162,12 +202,13 @@ func _show_room(portal: Dictionary) -> void:
 func _return_to_floor() -> void:
 	if not room_view.in_room or room_view.transitioning or not story.allow_room_exit():
 		return
-	if story.ambush_pending():
-		await story.play_ambush()
-		return
+	var ambush: bool = story.ambush_pending()
 	await room_view.transition_to(_reveal_hallway)
 	if not is_instance_valid(room_door):
-		_set_character_movement(true)
+		if ambush:
+			await story.play_ambush()
+		else:
+			_set_character_movement(true)
 		return
 
 	exiting_room = true
@@ -175,11 +216,19 @@ func _return_to_floor() -> void:
 	player.doorway_velocity = room_door.hallway_direction * DOOR_EXIT_SPEED
 	player.set_physics_process(true)
 
-	await get_tree().create_timer(DOOR_EXIT_SECONDS, false, true).timeout
+	var walk_seconds := DOOR_EXIT_SECONDS
+	if ambush:
+		var hallway_center: Vector2 = school.to_global(Vector2(SchoolLayout.WING_MIDPOINT, 0.0))
+		walk_seconds = maxf(0.0, hallway_center.x - player.global_position.x) / DOOR_EXIT_SPEED
+	await get_tree().create_timer(walk_seconds, false, true).timeout
 	player.doorway_velocity = Vector2.ZERO
 	player.remove_collision_exception_with(konna)
 	room_door.close()
 	room_door = null
+	if ambush:
+		player.sprite.stop()
+		_set_character_movement(false)
+		await story.play_ambush()
 	konna.set_physics_process(story.konna_moves())
 	exiting_room = false
 

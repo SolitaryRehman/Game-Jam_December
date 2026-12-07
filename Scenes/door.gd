@@ -6,6 +6,8 @@ const ART_SCALE := 2.05
 const HORIZONTAL_FRAME_LIFT: Array[float] = [0.0, -4.0, -6.0, -8.0]
 const VERTICAL_OPEN_PANEL_FOOT := Vector2(0, 55)
 const LINTEL_SHADER := preload("res://Scenes/door_lintel.gdshader")
+const OPEN_SOUND := preload("res://Assets/sounds/door open.mp3")
+const CLOSE_SOUND := preload("res://Assets/sounds/door close.mp3")
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var vertical_shape: CollisionShape2D = $CollisionShape2D
@@ -16,6 +18,7 @@ var approach: Area2D
 var threshold: RectangleShape2D
 var hallway_direction: Vector2
 var opened := false
+var door_audio: AudioStreamPlayer
 
 
 func configure(inward: Vector2) -> void:
@@ -70,6 +73,7 @@ func can_open(body: Node2D) -> bool:
 
 func open() -> void:
 	sprite.play()
+	_play_door_sound(OPEN_SOUND)
 
 
 func restore_open_pose() -> void:
@@ -80,6 +84,15 @@ func restore_open_pose() -> void:
 func close() -> void:
 	opened = false
 	sprite.play_backwards()
+	_play_door_sound(CLOSE_SOUND)
+
+
+func _play_door_sound(sound: AudioStreamMP3) -> void:
+	if not is_instance_valid(door_audio):
+		door_audio = AudioStreamPlayer.new()
+		add_child(door_audio)
+	door_audio.stream = sound
+	door_audio.play()
 
 
 func exit_position() -> Vector2:
