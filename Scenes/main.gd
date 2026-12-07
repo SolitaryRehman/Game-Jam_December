@@ -9,6 +9,7 @@ var game: Game
 
 
 func _ready() -> void:
+	menu.restore_display_settings()
 	menu.resume_requested.connect(_resume_game)
 	menu.new_game_requested.connect(_new_game)
 	menu.open(false)

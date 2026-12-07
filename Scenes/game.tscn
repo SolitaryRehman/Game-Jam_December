@@ -20,6 +20,7 @@ mouse_filter = 2
 color = Color(0.012, 0.012, 0.012, 1)
 
 [node name="Playfield" type="SubViewportContainer" parent="."]
+texture_filter = 1
 offset_left = 23.0
 offset_top = 57.0
 offset_right = 950.0

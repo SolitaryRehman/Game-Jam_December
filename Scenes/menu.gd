@@ -4,6 +4,9 @@ signal resume_requested
 signal new_game_requested
 signal main_menu_requested
 
+const DISPLAY_SETTINGS := "user://display.cfg"
+const EMBEDDED_HINT := "Godot controls the embedded window. Choose Stretch to Fit in Game Window Options. For fullscreen, turn off Embed Game on Next Play and restart the game."
+
 @export var pause_menu := false
 
 @onready var title: Label = $Center/Panel/Content/Title
@@ -31,6 +34,7 @@ func _ready() -> void:
 	back.pressed.connect(show_options)
 	quit_button.pressed.connect(_quit)
 	fullscreen.toggled.connect(_set_fullscreen)
+	fullscreen.tooltip_text = EMBEDDED_HINT if OS.has_feature("embedded") else ""
 
 
 func _input(event: InputEvent) -> void:
@@ -70,7 +74,15 @@ func go_back() -> void:
 
 
 func toggle_fullscreen() -> void:
-	_set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN)
+	_set_fullscreen(not _fullscreen_enabled())
+
+
+func restore_display_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(DISPLAY_SETTINGS) == OK:
+		var enabled := bool(config.get_value("display", "fullscreen", false))
+		get_window().set_meta(&"fullscreen_preference", enabled)
+		_apply_fullscreen(enabled)
 
 
 func _show_page(page: VBoxContainer, page_title: String) -> void:
@@ -79,7 +91,7 @@ func _show_page(page: VBoxContainer, page_title: String) -> void:
 	settings.visible = page == settings
 	controls.visible = page == controls
 	back.show()
-	fullscreen.set_pressed_no_signal(get_window().mode == Window.MODE_FULLSCREEN)
+	fullscreen.set_pressed_no_signal(_fullscreen_enabled())
 	if settings.visible:
 		fullscreen.grab_focus()
 	else:
@@ -87,13 +99,34 @@ func _show_page(page: VBoxContainer, page_title: String) -> void:
 
 
 func _set_fullscreen(enabled: bool) -> void:
+	get_window().set_meta(&"fullscreen_preference", enabled)
+	_apply_fullscreen(enabled)
+	fullscreen.set_pressed_no_signal(enabled)
+	var config := ConfigFile.new()
+	config.load(DISPLAY_SETTINGS)
+	config.set_value("display", "fullscreen", enabled)
+	var result := config.save(DISPLAY_SETTINGS)
+	if result != OK:
+		push_warning("Could not save fullscreen preference: " + error_string(result))
+
+
+func _fullscreen_enabled() -> bool:
 	var window := get_window()
-	if enabled and window.mode != Window.MODE_FULLSCREEN:
+	if OS.has_feature("embedded"):
+		return window.get_meta(&"fullscreen_preference", false)
+	return window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+
+
+func _apply_fullscreen(enabled: bool) -> void:
+	if OS.has_feature("embedded"):
+		return
+	var window := get_window()
+	var currently_fullscreen := _fullscreen_enabled()
+	if enabled and not currently_fullscreen:
 		window.set_meta(&"windowed_mode", window.mode)
 		window.mode = Window.MODE_FULLSCREEN
-	elif not enabled and window.mode == Window.MODE_FULLSCREEN:
+	elif not enabled and currently_fullscreen:
 		window.mode = window.get_meta(&"windowed_mode", Window.MODE_WINDOWED)
-	fullscreen.set_pressed_no_signal(enabled)
 
 
 func _quit() -> void:
