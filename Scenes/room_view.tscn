@@ -289,6 +289,14 @@ tooltip_text = "Praying is unavailable here."
 theme_override_font_sizes/font_size = 26
 text = "PRAY"
 
+[node name="RoomFade" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 1)
+modulate = Color(1, 1, 1, 0)
+
 [node name="PauseMenu" parent="." instance=ExtResource("3")]
 visible = false
 pause_menu = true

@@ -6,9 +6,13 @@ signal main_menu_requested
 const PAPER := Color("#f7f6f1")
 const INK := Color("#141414")
 const MUTED_PAPER := Color("#cccac2")
+const FADE_SECONDS := 0.22
 const Menu := preload("res://Scenes/menu.gd")
 
 var in_room := false
+var transitioning: bool:
+	get:
+		return fade_overlay.visible
 var floor_title := ""
 var last_second := -1
 
@@ -21,6 +25,7 @@ var last_second := -1
 @onready var pause_button: Button = $HUD/Pause
 @onready var return_button: Button = $HUD/Return
 @onready var slots: GridContainer = $HUD/Slots
+@onready var fade_overlay: ColorRect = $RoomFade
 @onready var pause_menu: Menu = $PauseMenu
 
 
@@ -88,7 +93,7 @@ func show_room(texture: Texture2D, title: String, description: String) -> void:
 	room_title.text = title
 	message.text = description
 	message.visible = not description.is_empty()
-	return_button.disabled = get_tree().paused
+	return_button.disabled = get_tree().paused or transitioning
 	return_button.tooltip_text = "Return to the hallway"
 
 
@@ -99,6 +104,19 @@ func show_hallway() -> void:
 	room_title.text = floor_title
 	return_button.disabled = true
 	return_button.tooltip_text = "Move with WASD or the arrow keys. Press E near a door."
+
+
+func transition_to(show_destination: Callable) -> void:
+	fade_overlay.show()
+	return_button.disabled = true
+	var fade := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	fade.tween_property(fade_overlay, "modulate:a", 1.0, FADE_SECONDS)
+	fade.tween_callback(show_destination)
+	fade.tween_interval(0.04)
+	fade.tween_property(fade_overlay, "modulate:a", 0.0, FADE_SECONDS)
+	await fade.finished
+	fade_overlay.hide()
+	return_button.disabled = not in_room
 
 
 func _toggle_slots(tab: Button) -> void:
@@ -119,7 +137,7 @@ func resume_game() -> void:
 	get_tree().paused = false
 	for button in [files, inventory, pause_button]:
 		button.disabled = false
-	return_button.disabled = not in_room
+	return_button.disabled = not in_room or transitioning
 
 
 func _quit_to_main_menu() -> void:

@@ -42,7 +42,7 @@ scale = Vector2(2.847206, 2.847206)
 
 [node name="HallwayCamera" type="Camera2D" parent="Playfield/Hallway/Characters/CharacterBody2D" unique_id=1433408025]
 top_level = true
-zoom = Vector2(0.82, 0.82)
+zoom = Vector2(0.63, 0.63)
 script = ExtResource("3_i6g32")
 
 [node name="Konna" parent="Playfield/Hallway/Characters" unique_id=337411134 instance=ExtResource("2_qxrlw")]
