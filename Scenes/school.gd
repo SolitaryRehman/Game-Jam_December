@@ -4,6 +4,11 @@ signal portal_entered(body: Node2D, portal: Dictionary, source_floor: int)
 
 const FLOOR_TILE := preload("res://Assets/Tiles/floor.png")
 const LOCKER_TILE := preload("res://Assets/Tiles/locker floor.png")
+const ROOF_TILE := preload("res://Assets/Tiles/roof floor.png")
+const STAIR_TILE := preload("res://Assets/Tiles/stairs.png")
+const WALL_TILE := preload("res://Assets/Tiles/wall.png")
+const DOOR := preload("res://Scenes/door.tscn")
+const DOOR_COLLISION_LAYER := 2
 const FLOOR_NAMES: Array[String] = ["GROUND FLOOR", "FIRST FLOOR", "ROOFTOP"]
 const WING_WIDTH := 420
 const WIDTH := 2400
@@ -48,16 +53,14 @@ const ROOMS := [
 		["CLASSROOM 4", "Class.jpg", Vector2(RIGHT_INSIDE, 775), Vector2.RIGHT],
 		["INFIRMARY", "inf.jpg", Vector2(RIGHT_OUTSIDE, 520), Vector2.LEFT],
 		["BATHROOM", "BTHROOM.jpg", Vector2(745, 1300), Vector2.DOWN],
-		["COMMON ROOM", "Class.jpg", Vector2(1200, 1300), Vector2.DOWN],
+		["STORAGE ROOM", "storage room.jpg", Vector2(1200, 1300), Vector2.DOWN],
 		["TEACHER'S LOUNGE", "teachroom.jpg", Vector2(1655, 1300), Vector2.DOWN],
-	], [
-		["STORAGE", "roof.jpg", Vector2(LEFT_OUTSIDE, 520), Vector2.RIGHT],
-		["ROOFTOP EDGE", "roof.jpg", Vector2(1200, 1480), Vector2.UP],
-	],
+	], [],
 ]
 
 var current_floor: int = 0
 var portals: Array[Dictionary] = []
+var doors: Array[CharacterBody2D] = []
 var entrances: Node2D
 
 
@@ -73,6 +76,7 @@ func _ready() -> void:
 func show_floor(floor_index: int) -> void:
 	current_floor = floor_index
 	portals.clear()
+	doors.clear()
 	if entrances:
 		remove_child(entrances)
 		entrances.queue_free()
@@ -84,11 +88,30 @@ func show_floor(floor_index: int) -> void:
 		var center: Vector2 = room[2]
 		var inward: Vector2 = room[3]
 		var size := Vector2(108, 156) if inward.x != 0 else Vector2(172, 84)
-		_add_portal({
+		var portal := {
 			"title": room[0],
 			"image": "res://Assets/Backgrounds/" + room[1],
 			"bounds": Rect2(center - size / 2.0, size),
 			"landing": center + inward * 160.0 - Vector2(0, 48),
+			"door": true,
+		}
+		portals.append(portal)
+		var door := DOOR.instantiate() as CharacterBody2D
+		door.position = center
+		door.collision_layer = 0
+		door.set_collision_layer_value(DOOR_COLLISION_LAYER, true)
+		door.collision_mask = 0
+		entrances.add_child(door)
+		door.configure(inward)
+		door.entered.connect(_on_body_entered.bind(portal, current_floor))
+		doors.append(door)
+
+	if floor_index == 2:
+		_add_portal({
+			"title": "ROOFTOP EDGE",
+			"image": "res://Assets/Backgrounds/roof.jpg",
+			"bounds": Rect2(1114, 1438, 172, 84),
+			"landing": Vector2(1200, 1272),
 		})
 
 	for wing_start in [0, WIDTH - WING_WIDTH]:
@@ -97,6 +120,18 @@ func show_floor(floor_index: int) -> void:
 		if floor_index < FLOOR_NAMES.size() - 1:
 			_add_stair(wing_start, 1)
 	queue_redraw()
+
+
+func open_nearby_door(body: Node2D) -> void:
+	var nearest: CharacterBody2D
+	var best_distance := INF
+	for door in doors:
+		var distance := body.global_position.distance_squared_to(door.global_position)
+		if distance < best_distance and door.can_open(body):
+			nearest = door
+			best_distance = distance
+	if nearest:
+		nearest.open()
 
 
 func _add_stair(wing_start: int, change: int) -> void:
@@ -159,8 +194,9 @@ func _upper_wing(point: Vector2) -> int:
 
 func _draw() -> void:
 	draw_rect(Rect2(-1600, -1000, WIDTH + 3200, HEIGHT + 2000), Color("#0d0d0d"))
+	var tile := ROOF_TILE if current_floor == 2 else FLOOR_TILE
 	for section: Rect2 in FLOOR_SECTIONS:
-		draw_texture_rect(FLOOR_TILE, section, true, Color("#737373"))
+		draw_texture_rect(tile, section, true, Color("#737373"))
 	if current_floor == 0:
 		draw_texture_rect(LOCKER_TILE, Rect2(880, 1236, 770, 350), true, Color("#919191"))
 
@@ -178,32 +214,56 @@ func _draw_wall(wall: Rect2) -> void:
 
 
 func _draw_cross_wall() -> void:
-	draw_rect(CROSS_WALL, Color("#242424"))
-	draw_rect(Rect2(CROSS_WALL.position + Vector2(0, 2), Vector2(CROSS_WALL.size.x, 9)), Color("#d6d6d6"))
-	draw_rect(Rect2(CROSS_WALL.position + Vector2(5, 12), Vector2(CROSS_WALL.size.x - 10, 48)), Color("#505050"))
-	for x in range(int(CROSS_WALL.position.x) + 10, int(CROSS_WALL.end.x) - 24, 36):
-		draw_rect(Rect2(x, CROSS_WALL.position.y + 15, 30, 40), Color("#6b6b6b"), false, 2.0)
-	draw_line(Vector2(CROSS_WALL.position.x, CROSS_WALL.end.y - 5), Vector2(CROSS_WALL.end.x, CROSS_WALL.end.y - 5), Color("#d6d6d6"), 4.0)
+	_draw_wall_face(CROSS_WALL.position.x, CROSS_WALL.end.x)
+	if current_floor == 1:
+		for room: Array in ROOMS[1]:
+			if room[3] == Vector2.DOWN:
+				_draw_door_frame(room[2].x)
+
+
+func _draw_door_frame(x: float) -> void:
+	var top := CROSS_WALL.position.y - 6.0
+	var bottom := CROSS_WALL.end.y + 21.0
+	var height := bottom - top
+	draw_rect(Rect2(x - 34, top, 68, height), Color("#141414"))
+	draw_rect(Rect2(x - 36, top, 10, height), Color("#535353"))
+	draw_rect(Rect2(x + 27, top, 9, height), Color("#535353"))
+	draw_rect(Rect2(x - 36, top, 72, 5), Color("#787878"))
+
+
+func _draw_wall_face(left: float, right: float) -> void:
+	var top := CROSS_WALL.position.y - 20.0
+	var foot := CROSS_WALL.end.y + 16.0
+	draw_rect(Rect2(left + 8, foot, right - left, 15), Color(0.0, 0.0, 0.0, 0.45))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(left + 8, top - 15), Vector2(right + 8, top - 15),
+		Vector2(right, top), Vector2(left, top),
+	]), Color("#b6b6b6"))
+	draw_line(Vector2(left, top), Vector2(right, top), Color("#ededed"), 3.0)
+	var source := Rect2(Vector2(13, 13), WALL_TILE.get_size() - Vector2(26, 26))
+	for x in range(int(left), int(right), 260):
+		var width := minf(260, right - x)
+		var crop := Rect2(source.position, Vector2(source.size.x * width / 260.0, source.size.y))
+		draw_texture_rect_region(WALL_TILE, Rect2(x, top + 2, width, foot - top - 2), crop, Color("#b8b8b8"))
+	draw_line(Vector2(left, foot), Vector2(right, foot), Color("#212121"), 5.0)
 
 
 func _draw_portal(portal: Dictionary) -> void:
 	var bounds: Rect2 = portal["bounds"]
 	var stairs := portal.has("floor")
-	var plate := bounds if stairs else Rect2(bounds.get_center() - Vector2(48, 42), Vector2(96, 84))
-	draw_rect(plate, Color("#171717"))
-	draw_rect(plate, Color("#f2f2f2"), false, 3.0)
 	if stairs:
-		for y in range(int(plate.position.y) + 14, int(plate.end.y) - 10, 14):
-			draw_line(Vector2(plate.position.x + 12, y), Vector2(plate.end.x - 12, y), Color("#a5a5a5"), 3.0)
-	else:
-		draw_rect(plate.grow(-9), Color("#6c6c6c"), false, 2.0)
-		draw_circle(plate.get_center() + Vector2(26, 0), 4.0, Color.WHITE)
+		draw_rect(bounds, Color("#171717"))
+		draw_texture_rect(STAIR_TILE, bounds.grow(-10), false)
+		draw_rect(bounds, Color("#f2f2f2"), false, 3.0)
+	elif not portal.has("door"):
+		draw_rect(bounds, Color("#171717"))
+		draw_rect(bounds, Color("#f2f2f2"), false, 3.0)
 
 	var font := ThemeDB.fallback_font
 	var title: String = portal["title"]
 	var font_size := 19
 	var text_size := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var label_y := plate.position.y + 25 if stairs else plate.end.y + 30
-	var text_position := Vector2(clampf(plate.get_center().x - text_size.x / 2.0, 18, WIDTH - text_size.x - 18), label_y)
+	var label_y := bounds.position.y + 25 if stairs else bounds.end.y + 24
+	var text_position := Vector2(clampf(bounds.get_center().x - text_size.x / 2.0, 18, WIDTH - text_size.x - 18), label_y)
 	draw_rect(Rect2(text_position + Vector2(-7, -22), Vector2(text_size.x + 14, 28)), Color("#141414"))
 	draw_string(font, text_position, title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)

@@ -13,10 +13,16 @@ var room_landing: Vector2
 
 func _ready() -> void:
 	konna.school = school
+	player.set_collision_mask_value(school.DOOR_COLLISION_LAYER, true)
 	school.portal_entered.connect(_on_portal_entered)
 	room_view.return_requested.connect(_return_to_floor)
 	_update_floor_label()
 	camera.reset_smoothing()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not room_view.visible and event.is_action_pressed(&"interact"):
+		school.open_nearby_door(player)
 
 
 func _on_portal_entered(body: Node2D, portal: Dictionary, source_floor: int) -> void:

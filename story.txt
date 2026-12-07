@@ -11,7 +11,7 @@ Revised story sequence
 
 5. She goes upstairs to the first-floor infirmary. She finds bandages, learns how to use them while hiding, and treats the injury to recover Health.
 
-6. She uses the keys to enter the teacher's office. The exam papers are secured behind a keypad. She heads to the teacher's lounge on the bottom side of the first floor, above the locker hall, and finds the keypad sequence. The common room and bathroom are also on this side of the first floor.
+6. She uses the keys to enter the teacher's office. The exam papers are secured behind a keypad. She heads to the teacher's lounge on the bottom side of the first floor, above the locker hall, and finds the keypad sequence. The storage room and bathroom are also on this side of the first floor.
 
 7. She returns to the teacher's office, enters the sequence, and takes the exam papers. The papers are recorded in the Files tab.
 
@@ -21,10 +21,10 @@ Revised story sequence
 
 10. She chooses one of two ways out with the exam papers.
 
-    Common room window
-    She goes to the common room on the first floor, breaks its window, and jumps into the bushes below. The bushes cushion the fall, and she escapes with the papers.
+    First-floor window
+    She goes to the storage room on the first floor, breaks its window, and jumps into the bushes below. The bushes cushion the fall, and she escapes with the papers.
 
     Rooftop ladder
-    She reaches the rooftop, gets a ladder from the rooftop storage room, and places it so she can climb down and escape with the papers.
+    She gets a ladder from the first-floor storage room, carries it to the rooftop, and places it so she can climb down and escape with the papers.
 
 If the ghost catches her during the final escape attempt, the existing proposed bad ending is that she dies. The precise trigger and checkpoint behavior are gameplay decisions to confirm before implementation.
