@@ -2,6 +2,7 @@ extends Node2D
 
 @onready var characters: Node2D = $Characters
 @onready var player: CharacterBody2D = $Characters/CharacterBody2D
+@onready var player_hitbox: CollisionShape2D = $Characters/CharacterBody2D/CollisionShape2D
 @onready var konna = $Characters/Konna
 @onready var camera: Camera2D = $Characters/CharacterBody2D/HallwayCamera
 @onready var school = $School
@@ -9,6 +10,8 @@ extends Node2D
 @onready var floor_name: Label = $HallwayHUD/FloorName
 
 var room_landing: Vector2
+var depth_sprites: Array[AnimatedSprite2D] = []
+var frame_bottoms: Dictionary[Texture2D, float] = {}
 
 
 func _ready() -> void:
@@ -23,6 +26,40 @@ func _ready() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not room_view.visible and event.is_action_pressed(&"interact"):
 		school.open_nearby_door(player)
+
+
+func _physics_process(delta: float) -> void:
+	if room_view.visible:
+		return
+	var requested_velocity: Vector2 = player.get_move_velocity(delta)
+	if not requested_velocity.is_zero_approx():
+		for door: CharacterBody2D in school.doors:
+			door.try_enter(player, player_hitbox, requested_velocity)
+
+
+func _process(_delta: float) -> void:
+	if room_view.visible:
+		return
+	depth_sprites.sort_custom(_draws_before)
+	for index in depth_sprites.size():
+		depth_sprites[index].z_index = index + 1
+
+
+func _draws_before(a: AnimatedSprite2D, b: AnimatedSprite2D) -> bool:
+	var bottom_a := _sprite_bottom(a)
+	var bottom_b := _sprite_bottom(b)
+	if bottom_a == bottom_b:
+		return a.get_instance_id() < b.get_instance_id()
+	return bottom_a < bottom_b
+
+
+func _sprite_bottom(sprite: AnimatedSprite2D) -> float:
+	var texture := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if not frame_bottoms.has(texture):
+		var image := texture.get_image()
+		frame_bottoms[texture] = image.get_used_rect().end.y
+	var center_offset := texture.get_height() * 0.5 if sprite.centered else 0.0
+	return sprite.to_global(Vector2(0.0, sprite.offset.y + frame_bottoms[texture] - center_offset)).y
 
 
 func _on_portal_entered(body: Node2D, portal: Dictionary, source_floor: int) -> void:
@@ -74,3 +111,8 @@ func _set_character_movement(enabled: bool) -> void:
 
 func _update_floor_label() -> void:
 	floor_name.text = school.FLOOR_NAMES[school.current_floor]
+	depth_sprites.assign([player.sprite, konna.sprite])
+	for door: CharacterBody2D in school.doors:
+		depth_sprites.append(door.sprite)
+	for sprite in depth_sprites:
+		sprite.z_as_relative = false
