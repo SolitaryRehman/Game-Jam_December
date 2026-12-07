@@ -23,6 +23,7 @@ func _new_game() -> void:
 	add_child(game)
 	game.room_view.main_menu_requested.connect(_show_main_menu)
 	_resume_game()
+	game.story.begin()
 
 
 func _resume_game() -> void:

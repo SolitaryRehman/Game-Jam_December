@@ -2,9 +2,11 @@
 
 [ext_resource type="Script" path="res://Scenes/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://Scenes/menu.tscn" id="2"]
+[ext_resource type="Texture2D" path="res://Assets/Backgrounds/main menu.jpg" id="3"]
 
 [node name="Main" type="Node"]
 process_mode = 3
 script = ExtResource("1")
 
 [node name="Menu" parent="." instance=ExtResource("2")]
+menu_art = ExtResource("3")

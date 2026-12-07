@@ -157,16 +157,18 @@ func show_floor(floor_index: int) -> void:
 	queue_redraw()
 
 
-func open_nearby_door(body: Node2D) -> void:
-	var nearest: CharacterBody2D
+func nearby_room(body: Node2D) -> Dictionary:
+	var nearest: Dictionary
 	var best_distance := INF
-	for door in doors:
+	for portal in portals:
+		var door := portal.get("door") as CharacterBody2D
+		if door == null:
+			continue
 		var distance := body.global_position.distance_squared_to(door.global_position)
 		if distance < best_distance and door.can_open(body):
-			nearest = door
+			nearest = portal
 			best_distance = distance
-	if nearest:
-		nearest.open()
+	return nearest
 
 
 func _add_stair(wing_start: int, change: int) -> void:

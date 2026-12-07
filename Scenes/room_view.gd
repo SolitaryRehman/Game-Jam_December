@@ -93,6 +93,7 @@ func show_room(texture: Texture2D, title: String, description: String) -> void:
 	room_title.text = title
 	message.text = description
 	message.visible = not description.is_empty()
+	return_button.text = "LEAVE ROOM"
 	return_button.disabled = get_tree().paused or transitioning
 	return_button.tooltip_text = "Return to the hallway"
 
@@ -102,7 +103,10 @@ func show_hallway() -> void:
 	art.hide()
 	message.hide()
 	room_title.text = floor_title
+	return_button.text = "MOVE"
 	return_button.disabled = true
+	$HUD/Hide.hide()
+	$HUD/Pray.hide()
 	return_button.tooltip_text = "Move with WASD or the arrow keys. Press E near a door."
 
 
@@ -116,7 +120,7 @@ func transition_to(show_destination: Callable) -> void:
 	fade.tween_property(fade_overlay, "modulate:a", 0.0, FADE_SECONDS)
 	await fade.finished
 	fade_overlay.hide()
-	return_button.disabled = not in_room
+	_refresh_return()
 
 
 func _toggle_slots(tab: Button) -> void:
@@ -137,7 +141,11 @@ func resume_game() -> void:
 	get_tree().paused = false
 	for button in [files, inventory, pause_button]:
 		button.disabled = false
-	return_button.disabled = not in_room or transitioning
+	_refresh_return()
+
+
+func _refresh_return() -> void:
+	return_button.disabled = not in_room or transitioning or $OpeningStory.blocks_room_exit()
 
 
 func _quit_to_main_menu() -> void:

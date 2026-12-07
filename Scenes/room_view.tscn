@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://Scenes/room_view.gd" id="1"]
 [ext_resource type="Texture2D" path="res://Assets/Player/normal.png" id="2"]
 [ext_resource type="PackedScene" path="res://Scenes/menu.tscn" id="3"]
+[ext_resource type="Script" path="res://Scenes/opening_story.gd" id="4"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
 atlas = ExtResource("2")
@@ -288,6 +289,14 @@ disabled = true
 tooltip_text = "Praying is unavailable here."
 theme_override_font_sizes/font_size = 26
 text = "PRAY"
+
+[node name="OpeningStory" type="Control" parent="."]
+process_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("4")
 
 [node name="RoomFade" type="ColorRect" parent="."]
 visible = false

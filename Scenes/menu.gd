@@ -6,11 +6,19 @@ signal main_menu_requested
 
 const DISPLAY_SETTINGS := "user://display.cfg"
 const EMBEDDED_HINT := "Godot controls the embedded window. Choose Stretch to Fit in Game Window Options. For fullscreen, turn off Embed Game on Next Play and restart the game."
+const ART_BUTTONS := [
+	Rect2(828, 68, 288, 50),
+	Rect2(858, 194, 215, 53),
+	Rect2(828, 310, 217, 51),
+	Rect2(953, 406, 155, 45),
+	Rect2(839, 500, 212, 43),
+]
 
 @export var pause_menu := false
+@export var menu_art: Texture2D
 
 @onready var title: Label = $Center/Panel/Content/Title
-@onready var options: VBoxContainer = $Center/Panel/Content/Options
+@onready var options: Control = $Center/Panel/Content/Options
 @onready var settings: VBoxContainer = $Center/Panel/Content/Settings
 @onready var controls: VBoxContainer = $Center/Panel/Content/Controls
 @onready var back: Button = $Center/Panel/Content/Back
@@ -35,6 +43,37 @@ func _ready() -> void:
 	quit_button.pressed.connect(_quit)
 	fullscreen.toggled.connect(_set_fullscreen)
 	fullscreen.tooltip_text = EMBEDDED_HINT if OS.has_feature("embedded") else ""
+	if menu_art:
+		_place_buttons_on_art()
+
+
+func _place_buttons_on_art() -> void:
+	var illustration: AspectRatioContainer = $Illustration
+	var artwork: TextureRect = $Illustration/Art
+	var image_size := menu_art.get_size()
+	illustration.ratio = image_size.aspect()
+	artwork.texture = menu_art
+	var painted_options: Control = $Illustration/Art/Options
+	var buttons := options.get_children()
+	var transparent := StyleBoxEmpty.new()
+	var highlight := StyleBoxFlat.new()
+	highlight.bg_color = Color(0.0, 0.0, 0.0, 0.1)
+	for index in buttons.size():
+		var button: Button = buttons[index]
+		var rect: Rect2 = ART_BUTTONS[index]
+		button.reparent(painted_options, false)
+		button.custom_minimum_size = Vector2.ZERO
+		button.set_anchor_and_offset(SIDE_RIGHT, rect.end.x / image_size.x, 0.0)
+		button.set_anchor_and_offset(SIDE_BOTTOM, rect.end.y / image_size.y, 0.0)
+		button.set_anchor_and_offset(SIDE_LEFT, rect.position.x / image_size.x, 0.0)
+		button.set_anchor_and_offset(SIDE_TOP, rect.position.y / image_size.y, 0.0)
+		button.add_theme_font_size_override("font_size", 24)
+		button.add_theme_stylebox_override("normal", transparent)
+		button.add_theme_stylebox_override("disabled", transparent)
+		button.add_theme_stylebox_override("hover", highlight)
+		button.add_theme_stylebox_override("pressed", highlight)
+	options = painted_options
+	illustration.show()
 
 
 func _input(event: InputEvent) -> void:
@@ -56,6 +95,7 @@ func open(can_continue: bool = true) -> void:
 
 func show_options() -> void:
 	title.text = "Paused" if pause_menu else "December Game Jam"
+	$Center.visible = menu_art == null
 	settings.hide()
 	controls.hide()
 	back.hide()
@@ -87,6 +127,7 @@ func restore_display_settings() -> void:
 
 func _show_page(page: VBoxContainer, page_title: String) -> void:
 	title.text = page_title
+	$Center.show()
 	options.hide()
 	settings.visible = page == settings
 	controls.visible = page == controls

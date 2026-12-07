@@ -11,6 +11,7 @@ const HallwayCamera := preload("res://Scenes/hallway_camera.gd")
 @onready var camera: HallwayCamera = player.get_node("HallwayCamera")
 @onready var school = $Playfield/Hallway/School
 @onready var room_view = $RoomView
+@onready var story = $RoomView/OpeningStory
 
 var room_landing: Vector2
 var room_door: CharacterBody2D
@@ -22,6 +23,7 @@ var elapsed_time := 0.0
 
 func _ready() -> void:
 	konna.school = school
+	story.prepare(self)
 	camera.school = school
 	player.set_collision_mask_value(school.DOOR_COLLISION_LAYER, true)
 	school.portal_entered.connect(_on_portal_entered)
@@ -31,12 +33,14 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not room_view.in_room and not room_view.transitioning and not exiting_room and event.is_action_pressed(&"interact"):
-		school.open_nearby_door(player)
+	if not room_view.in_room and not room_view.transitioning and not story.cinematic and not exiting_room and event.is_action_pressed(&"interact"):
+		var room: Dictionary = school.nearby_room(player)
+		if not room.is_empty() and story.allow_door(room["title"]):
+			room["door"].open()
 
 
 func _physics_process(delta: float) -> void:
-	if room_view.in_room or room_view.transitioning or exiting_room:
+	if room_view.in_room or room_view.transitioning or story.cinematic or exiting_room:
 		return
 	var requested_velocity: Vector2 = player.get_move_velocity(delta)
 	if not requested_velocity.is_zero_approx():
@@ -45,6 +49,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if story.cinematic:
+		return
 	elapsed_time += delta
 	room_view.update_time(int(elapsed_time))
 	if room_view.in_room:
@@ -77,10 +83,12 @@ func _on_portal_entered(body: Node2D, portal: Dictionary, source_floor: int) -> 
 
 
 func _activate_portal(portal: Dictionary, source_floor: int) -> void:
-	if room_view.in_room or room_view.transitioning or exiting_room or source_floor != school.current_floor:
+	if room_view.in_room or room_view.transitioning or story.cinematic or exiting_room or source_floor != school.current_floor:
 		return
 
 	if portal.has("floor"):
+		if not story.allow_stairs(portal["floor"]):
+			return
 		# Rebuilt floor triggers can report an old overlap just after a teleport.
 		var stair_bounds: Rect2 = portal["bounds"]
 		if school.to_local(player.global_position).y > stair_bounds.end.y + 40.0:
@@ -88,7 +96,8 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 		var landing: Vector2 = portal["landing"]
 		school.show_floor(portal["floor"])
 		_place_player(landing)
-		konna.global_position = player.global_position + Vector2(0, 190)
+		if not story.active:
+			konna.global_position = player.global_position + Vector2(0, 190)
 		konna.velocity = Vector2.ZERO
 		konna.reset_physics_interpolation()
 		_update_floor_label()
@@ -97,11 +106,19 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 	room_landing = portal["landing"]
 	room_door = portal.get("door") as CharacterBody2D
 	_set_character_movement(false)
-	await room_view.transition_to(room_view.show_room.bind(load(portal["image"]) as Texture2D, portal["title"], ""))
+	await room_view.transition_to(_show_room.bind(portal))
+
+
+func _show_room(portal: Dictionary) -> void:
+	room_view.show_room(load(portal["image"]) as Texture2D, portal["title"], "")
+	story.room_entered(portal["title"])
 
 
 func _return_to_floor() -> void:
-	if not room_view.in_room or room_view.transitioning:
+	if not room_view.in_room or room_view.transitioning or not story.allow_room_exit():
+		return
+	if story.ambush_pending():
+		await story.play_ambush()
 		return
 	await room_view.transition_to(_reveal_hallway)
 	if not is_instance_valid(room_door):
@@ -118,11 +135,12 @@ func _return_to_floor() -> void:
 	player.remove_collision_exception_with(konna)
 	room_door.close()
 	room_door = null
-	konna.set_physics_process(true)
+	konna.set_physics_process(story.konna_moves())
 	exiting_room = false
 
 
 func _reveal_hallway() -> void:
+	story.room_left()
 	var landing := room_landing
 	if is_instance_valid(room_door):
 		var hitbox_offset := player_hitbox.global_position - player.global_position
@@ -140,8 +158,8 @@ func _place_player(landing: Vector2) -> void:
 
 
 func _set_character_movement(enabled: bool) -> void:
-	for character: Node in characters.get_children():
-		character.set_physics_process(enabled)
+	player.set_physics_process(enabled)
+	konna.set_physics_process(enabled and story.konna_moves())
 
 
 func _update_floor_label() -> void:
