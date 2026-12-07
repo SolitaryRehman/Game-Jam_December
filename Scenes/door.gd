@@ -4,6 +4,7 @@ signal entered(body: Node2D)
 
 const ART_SCALE := 2.05
 const HORIZONTAL_FRAME_LIFT: Array[float] = [0.0, -4.0, -6.0, -8.0]
+const LINTEL_SHADER := preload("res://Scenes/door_lintel.gdshader")
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var vertical_shape: CollisionShape2D = $CollisionShape2D
@@ -11,6 +12,8 @@ const HORIZONTAL_FRAME_LIFT: Array[float] = [0.0, -4.0, -6.0, -8.0]
 @onready var blocker: CollisionShape2D = $CollisionShape2D3
 
 var approach: Area2D
+var threshold: Area2D
+var closed_frame: int
 var opened := false
 
 
@@ -18,12 +21,12 @@ func configure(inward: Vector2) -> void:
 	var vertical := inward.x != 0.0
 	var detector := vertical_shape if vertical else horizontal_shape
 	sprite.animation = &"vertical opening" if vertical else &"horizontal opening"
-	sprite.frame = 0
+	closed_frame = sprite.sprite_frames.get_frame_count(sprite.animation) - 1 if vertical else 0
+	sprite.frame = closed_frame
 	sprite.flip_h = inward == Vector2.LEFT
 	sprite.scale = Vector2.ONE * ART_SCALE
 	sprite.position = -inward * (36.0 if vertical else 93.0 if inward == Vector2.DOWN else 29.0)
-	if not vertical:
-		sprite.frame_changed.connect(_align_horizontal_frame)
+	sprite.frame_changed.connect(_on_frame_changed)
 	sprite.animation_finished.connect(_finish_opening)
 
 	var size: Vector2 = detector.shape.size
@@ -31,20 +34,33 @@ func configure(inward: Vector2) -> void:
 	if sprite.flip_h:
 		detector_offset.x *= -1.0
 	approach = _make_area(size * ART_SCALE, detector_offset + inward * 27.0)
-	var threshold_size := Vector2(16, size.y * 1.45) if vertical else Vector2(size.x * 1.7, 16)
-	var threshold := _make_area(threshold_size, -inward * 33.0)
-	threshold.body_entered.connect(_cross_threshold)
 
 	var closed_shape := blocker.shape.duplicate() as RectangleShape2D
 	closed_shape.size *= ART_SCALE
 	blocker.shape = closed_shape
 	blocker.rotation = inward.angle() - PI / 2.0
-	blocker.position = (blocker.position * ART_SCALE).rotated(blocker.rotation)
+	# Seat the blocker at the doorway, with the entry sensor on the room side.
+	if vertical:
+		blocker.position = -inward * 44.0
+	else:
+		blocker.position = sprite.position + blocker.position * ART_SCALE
+	var threshold_size := Vector2(8, closed_shape.size.x) if vertical else Vector2(closed_shape.size.x, 8)
+	threshold = _make_area(threshold_size, -inward * 54.0)
+	threshold.body_entered.connect(_cross_threshold)
 
 
-func _align_horizontal_frame() -> void:
-	# The painted panel grows downward across the frames, so pin its bottom to the sill.
-	sprite.offset.y = HORIZONTAL_FRAME_LIFT[mini(sprite.frame, HORIZONTAL_FRAME_LIFT.size() - 1)]
+func clip_behind_lintel(world_y: float) -> void:
+	var lintel_clip := ShaderMaterial.new()
+	lintel_clip.shader = LINTEL_SHADER
+	lintel_clip.set_shader_parameter("lintel_y", world_y)
+	sprite.material = lintel_clip
+
+
+func _on_frame_changed() -> void:
+	blocker.set_deferred("disabled", sprite.frame != closed_frame)
+	if closed_frame == 0:
+		# The painted panel grows downward across the frames, so pin its bottom to the sill.
+		sprite.offset.y = HORIZONTAL_FRAME_LIFT[mini(sprite.frame, HORIZONTAL_FRAME_LIFT.size() - 1)]
 
 
 func can_open(body: Node2D) -> bool:
@@ -52,7 +68,10 @@ func can_open(body: Node2D) -> bool:
 
 
 func open() -> void:
-	sprite.play()
+	if closed_frame == 0:
+		sprite.play()
+	else:
+		sprite.play_backwards()
 
 
 func _make_area(size: Vector2, center: Vector2) -> Area2D:
@@ -71,7 +90,8 @@ func _make_area(size: Vector2, center: Vector2) -> Area2D:
 
 func _finish_opening() -> void:
 	opened = true
-	blocker.set_deferred("disabled", true)
+	for body in threshold.get_overlapping_bodies():
+		_cross_threshold(body)
 
 
 func _cross_threshold(body: Node2D) -> void:

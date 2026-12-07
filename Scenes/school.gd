@@ -13,8 +13,11 @@ const FLOOR_NAMES: Array[String] = ["GROUND FLOOR", "FIRST FLOOR", "ROOFTOP"]
 const WING_WIDTH := 420
 const WIDTH := 2400
 const COURTYARD_END := 1180
+const DOOR_FRAME_TOP := COURTYARD_END - 24.0
 const HEIGHT := 1600
 const STAIR_Y := 105.0
+const STAIR_WIDTH := 112.0
+const STAIR_ART_HEIGHT := 168.0
 const LANDING_Y := 225.0
 const CROSS_HALL_Y := 1360.0
 
@@ -45,8 +48,6 @@ const ROOMS := [
 		["CLASSROOM 1", "Class.jpg", Vector2(LEFT_INSIDE, 775), Vector2.LEFT],
 		["CLASSROOM 2", "Class.jpg", Vector2(RIGHT_INSIDE, 775), Vector2.RIGHT],
 		["LIBRARY", "lib.jpg", Vector2(RIGHT_OUTSIDE, 520), Vector2.LEFT],
-		["LOCKER HALL", "LOVKER.jpg", Vector2(1080, 1480), Vector2.UP],
-		["MAIN GATE", "outside.jpg", Vector2(1470, 1480), Vector2.UP],
 	], [
 		["TEACHER'S OFFICE", "teachroom.jpg", Vector2(LEFT_OUTSIDE, 520), Vector2.RIGHT],
 		["CLASSROOM 3", "Class.jpg", Vector2(LEFT_INSIDE, 775), Vector2.LEFT],
@@ -103,6 +104,8 @@ func show_floor(floor_index: int) -> void:
 		door.collision_mask = 0
 		entrances.add_child(door)
 		door.configure(inward)
+		if inward == Vector2.DOWN:
+			door.clip_behind_lintel(to_global(Vector2(center.x, DOOR_FRAME_TOP)).y)
 		door.entered.connect(_on_body_entered.bind(portal, current_floor))
 		doors.append(door)
 
@@ -142,7 +145,7 @@ func _add_stair(wing_start: int, change: int) -> void:
 	_add_portal({
 		"title": ("UP  /  " if up else "DOWN  /  ") + destination,
 		"floor": current_floor + change,
-		"bounds": Rect2(x - 82, STAIR_Y - 54, 164, 108),
+		"bounds": Rect2(x - STAIR_WIDTH / 2.0, STAIR_Y - 54, STAIR_WIDTH, 108),
 		"landing": Vector2(arrival_x, LANDING_Y),
 	})
 
@@ -222,7 +225,7 @@ func _draw_cross_wall() -> void:
 
 
 func _draw_door_frame(x: float) -> void:
-	var top := CROSS_WALL.position.y - 6.0
+	var top := DOOR_FRAME_TOP
 	var bottom := CROSS_WALL.end.y + 21.0
 	var height := bottom - top
 	draw_rect(Rect2(x - 34, top, 68, height), Color("#141414"))
@@ -252,9 +255,7 @@ func _draw_portal(portal: Dictionary) -> void:
 	var bounds: Rect2 = portal["bounds"]
 	var stairs := portal.has("floor")
 	if stairs:
-		draw_rect(bounds, Color("#171717"))
-		draw_texture_rect(STAIR_TILE, bounds.grow(-10), false)
-		draw_rect(bounds, Color("#f2f2f2"), false, 3.0)
+		draw_texture_rect(STAIR_TILE, Rect2(bounds.position.x, 42.0, STAIR_WIDTH, STAIR_ART_HEIGHT), false)
 	elif not portal.has("door"):
 		draw_rect(bounds, Color("#171717"))
 		draw_rect(bounds, Color("#f2f2f2"), false, 3.0)
@@ -263,7 +264,7 @@ func _draw_portal(portal: Dictionary) -> void:
 	var title: String = portal["title"]
 	var font_size := 19
 	var text_size := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var label_y := bounds.position.y + 25 if stairs else bounds.end.y + 24
+	var label_y := 36.0 if stairs else bounds.end.y + 24
 	var text_position := Vector2(clampf(bounds.get_center().x - text_size.x / 2.0, 18, WIDTH - text_size.x - 18), label_y)
 	draw_rect(Rect2(text_position + Vector2(-7, -22), Vector2(text_size.x + 14, 28)), Color("#141414"))
 	draw_string(font, text_position, title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
