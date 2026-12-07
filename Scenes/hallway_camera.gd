@@ -4,6 +4,7 @@ const SchoolLayout := preload("res://Scenes/school.gd")
 const FOLLOW_OFFSET := Vector2(0, -48)
 const CORNER_SPEED := 1800.0
 const CORNER_LOOKAHEAD := 0.3
+const CAMERA_ACCELERATION := 6500.0
 const CROSS_HALL := 2
 
 @export var follow_rate := 4.8
@@ -12,9 +13,11 @@ const CROSS_HALL := 2
 
 var school: Node2D
 var active_hall: int
+var follow_velocity := Vector2.ZERO
 
 
 func snap_to_player() -> void:
+	follow_velocity = Vector2.ZERO
 	var player_point := school.to_local(player.global_position)
 	active_hall = _hall_at(player_point)
 	var destination := school.to_local(player.global_position + FOLLOW_OFFSET)
@@ -38,20 +41,26 @@ func _process(delta: float) -> void:
 			target_hall = 1
 	var destination := school.to_local(player.global_position + FOLLOW_OFFSET)
 	var center := _clamp_to(school.to_local(global_position), halls[active_hall])
+	var target := _clamp_to(destination, halls[active_hall])
+	var next_hall := active_hall
+	var junction := Rect2()
+	var scale_factor := school.global_scale.x
 
 	if active_hall != target_hall:
 		# Switch halls only where the entire viewport fits in both.
-		var next_hall := target_hall if halls[active_hall].intersects(halls[target_hall]) else CROSS_HALL
-		var junction := halls[active_hall].intersection(halls[next_hall])
-		var crossing := _clamp_to(destination, junction)
+		next_hall = target_hall if halls[active_hall].intersects(halls[target_hall]) else CROSS_HALL
+		junction = halls[active_hall].intersection(halls[next_hall])
+		var crossing := _clamp_to(destination, junction.grow(-2.0 / scale_factor))
 		var visible_center := Rect2(player_point - half_view, half_view * 2.0)
-		crossing = _clamp_to(_clamp_to(crossing, visible_center), halls[active_hall])
-		center = center.move_toward(crossing, CORNER_SPEED * delta / school.global_scale.x)
-		if center.is_equal_approx(_clamp_to(center, junction)):
-			active_hall = next_hall
-	else:
-		center = center.lerp(_clamp_to(destination, halls[active_hall]), 1.0 - exp(-follow_rate * delta))
+		target = _clamp_to(crossing, visible_center)
 
+	var desired_velocity := (target - center) * follow_rate * scale_factor
+	if junction.has_area():
+		desired_velocity = (2.0 * desired_velocity).limit_length(CORNER_SPEED)
+	follow_velocity = follow_velocity.move_toward(desired_velocity, CAMERA_ACCELERATION * delta)
+	center = _clamp_to(center + follow_velocity * delta / scale_factor, halls[active_hall])
+	if junction.has_area() and center.is_equal_approx(_clamp_to(center, junction)):
+		active_hall = next_hall
 	global_position = school.to_global(center)
 	force_update_scroll()
 
@@ -74,7 +83,10 @@ func _camera_bounds(half_view: Vector2) -> Array[Rect2]:
 
 func _hall_at(point: Vector2) -> int:
 	if point.y < SchoolLayout.COURTYARD_END:
-		return 0 if point.x < SchoolLayout.WIDTH / 2.0 else 1
+		if point.x < SchoolLayout.WING_WIDTH:
+			return 0
+		if point.x > SchoolLayout.WIDTH - SchoolLayout.WING_WIDTH:
+			return 1
 	return CROSS_HALL
 
 
