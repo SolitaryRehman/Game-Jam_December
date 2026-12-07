@@ -56,12 +56,12 @@ const ROOMS := [
 	[
 		["PRINCIPAL'S OFFICE", "principal.jpg", Vector2(LEFT_OUTSIDE, 743), Vector2.RIGHT],
 		["CLASSROOM 1", "Class.jpg", Vector2(LEFT_INSIDE, 1107), Vector2.LEFT],
-		["CLASSROOM 2", "Class.jpg", Vector2(RIGHT_INSIDE, 1107), Vector2.RIGHT],
+		["CLASSROOM 2", "class2.jpg", Vector2(RIGHT_INSIDE, 1107), Vector2.RIGHT],
 		["LIBRARY", "lib.jpg", Vector2(RIGHT_OUTSIDE, 743), Vector2.LEFT],
 	], [
-		["TEACHER'S OFFICE", "teachroom.jpg", Vector2(LEFT_OUTSIDE, 743), Vector2.RIGHT],
+		["TEACHER'S OFFICE", "teacher office.jpg", Vector2(LEFT_OUTSIDE, 743), Vector2.RIGHT],
 		["CLASSROOM 3", "Class.jpg", Vector2(LEFT_INSIDE, 1107), Vector2.LEFT],
-		["CLASSROOM 4", "Class.jpg", Vector2(RIGHT_INSIDE, 1107), Vector2.RIGHT],
+		["CLASSROOM 4", "class2.jpg", Vector2(RIGHT_INSIDE, 1107), Vector2.RIGHT],
 		["INFIRMARY", "inf.jpg", Vector2(RIGHT_OUTSIDE, 743), Vector2.LEFT],
 		["BATHROOM", "BTHROOM.jpg", Vector2(1064, UPPER_WALL_DOOR_Y), Vector2.DOWN],
 		["STORAGE ROOM", "storage room.jpg", Vector2(WIDTH / 2.0, UPPER_WALL_DOOR_Y), Vector2.DOWN],
