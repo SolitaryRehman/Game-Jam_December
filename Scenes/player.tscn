@@ -114,8 +114,8 @@ animations = [{
 }]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_62q8e"]
-radius = 13.0
-height = 32.0
+radius = 21.0
+height = 42.0
 
 [node name="CharacterBody2D" type="CharacterBody2D" unique_id=508715924]
 motion_mode = 1
@@ -128,5 +128,5 @@ animation = &"walk_right"
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=816181059]
 z_index = 4096
 z_as_relative = false
-position = Vector2(-3, 24)
+position = Vector2(1, 17)
 shape = SubResource("CapsuleShape2D_62q8e")
