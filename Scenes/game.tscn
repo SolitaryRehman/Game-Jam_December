@@ -19,7 +19,7 @@ script = ExtResource("1_wowpa")
 y_sort_enabled = true
 
 [node name="CharacterBody2D" parent="Characters" unique_id=508715924 instance=ExtResource("1_ebmjs")]
-position = Vector2(5054.286, 5501.714)
+position = Vector2(5240.3, 7809.7)
 scale = Vector2(2.847206, 2.847206)
 
 [node name="HallwayCamera" type="Camera2D" parent="Characters/CharacterBody2D" unique_id=1433408025]
@@ -28,7 +28,7 @@ zoom = Vector2(0.82, 0.82)
 script = ExtResource("3_i6g32")
 
 [node name="Konna" parent="Characters" unique_id=337411134 instance=ExtResource("2_qxrlw")]
-position = Vector2(4018.571, 5675.714)
+position = Vector2(5118.5, 7618.3)
 scale = Vector2(3.599997, 3.599997)
 target_path = NodePath("../CharacterBody2D")
 

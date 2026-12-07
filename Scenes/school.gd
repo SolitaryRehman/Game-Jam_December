@@ -15,6 +15,15 @@ const WIDTH := 3429
 const COURTYARD_END := 1686
 const DOOR_FRAME_TOP := COURTYARD_END - 24.0
 const HEIGHT := 2286
+const LOCKER_HALL := Rect2(1257, HEIGHT, 1100, 320)
+const ENTRANCE := Rect2(LOCKER_HALL.position.x + 190, LOCKER_HALL.end.y, 720, 170)
+const GROUND_FRONT := [
+	Vector2(0, HEIGHT), LOCKER_HALL.position,
+	Vector2(LOCKER_HALL.position.x, LOCKER_HALL.end.y), ENTRANCE.position,
+	Vector2(ENTRANCE.position.x, ENTRANCE.end.y), ENTRANCE.end,
+	Vector2(ENTRANCE.end.x, ENTRANCE.position.y), LOCKER_HALL.end,
+	Vector2(LOCKER_HALL.end.x, HEIGHT), Vector2(WIDTH, HEIGHT),
+]
 const STAIR_Y := 105.0
 const STAIR_WIDTH := 112.0
 const STAIR_ART_HEIGHT := 168.0
@@ -33,7 +42,6 @@ const WALLS := [
 	Rect2(WIDTH - 14, -14, 28, HEIGHT + 28),
 	Rect2(-14, -14, WING_WIDTH + 28, 28),
 	Rect2(WIDTH - WING_WIDTH - 14, -14, WING_WIDTH + 28, 28),
-	Rect2(-14, HEIGHT - 14, WIDTH + 28, 28),
 	Rect2(WING_WIDTH - 14, -14, 28, COURTYARD_END + 28),
 	Rect2(WIDTH - WING_WIDTH - 14, -14, 28, COURTYARD_END + 28),
 ]
@@ -66,6 +74,7 @@ var portals: Array[Dictionary] = []
 var doors: Array[CharacterBody2D] = []
 var entrances: Node2D
 var floor_layer: Node2D
+var front_walls: Array[Rect2] = []
 
 
 func _ready() -> void:
@@ -96,6 +105,15 @@ func show_floor(floor_index: int) -> void:
 	entrances = Node2D.new()
 	entrances.name = "Entrances"
 	add_child(entrances)
+	front_walls.clear()
+	var front := GROUND_FRONT if floor_index == 0 else [Vector2(0, HEIGHT), Vector2(WIDTH, HEIGHT)]
+	var boundary := StaticBody2D.new()
+	boundary.name = "FrontWalls"
+	entrances.add_child(boundary)
+	for index in range(1, front.size()):
+		var wall := Rect2(front[index - 1], front[index] - front[index - 1]).abs().grow(14.0)
+		front_walls.append(wall)
+		boundary.add_child(_rectangle(wall))
 
 	var feet_offset := Vector2(0, 48.0 / global_scale.y)
 	for room: Array in ROOMS[floor_index]:
@@ -217,12 +235,15 @@ func _draw_floor() -> void:
 	for section: Rect2 in FLOOR_SECTIONS:
 		floor_layer.draw_texture_rect(tile, Rect2(section.position * tile_scale, section.size * tile_scale), true, Color("#737373"))
 	if current_floor == 0:
-		var locker := Rect2(Vector2(1257, COURTYARD_END + 56) * tile_scale, Vector2(1100, HEIGHT - COURTYARD_END - 70) * tile_scale)
-		floor_layer.draw_texture_rect(LOCKER_TILE, locker, true, Color("#919191"))
+		var locker := LOCKER_HALL.grow_individual(0, 90, 0, 0)
+		for section: Rect2 in [locker, ENTRANCE]:
+			floor_layer.draw_texture_rect(LOCKER_TILE, Rect2(section.position * tile_scale, section.size * tile_scale), true, Color("#919191"))
 
 
 func _draw() -> void:
 	for wall: Rect2 in WALLS:
+		_draw_wall(wall)
+	for wall in front_walls:
 		_draw_wall(wall)
 	_draw_cross_wall()
 	for portal: Dictionary in portals:

@@ -84,11 +84,11 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 		if school.to_local(player.global_position).y > stair_bounds.end.y + 40.0:
 			return
 		var landing: Vector2 = portal["landing"]
+		school.show_floor(portal["floor"])
 		_place_player(landing)
 		konna.global_position = player.global_position + Vector2(0, 190)
 		konna.velocity = Vector2.ZERO
 		konna.reset_physics_interpolation()
-		school.show_floor(portal["floor"])
 		_update_floor_label()
 		return
 
