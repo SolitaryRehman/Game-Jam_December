@@ -10,16 +10,18 @@ const WALL_TILE := preload("res://Assets/Tiles/wall.png")
 const DOOR := preload("res://Scenes/door.tscn")
 const DOOR_COLLISION_LAYER := 2
 const FLOOR_NAMES: Array[String] = ["GROUND FLOOR", "FIRST FLOOR", "ROOFTOP"]
-const WING_WIDTH := 420
-const WIDTH := 2400
-const COURTYARD_END := 1180
+const WING_WIDTH := 840
+const WIDTH := 4800
+const COURTYARD_END := 2360
 const DOOR_FRAME_TOP := COURTYARD_END - 24.0
-const HEIGHT := 1600
+const HEIGHT := 3200
 const STAIR_Y := 105.0
 const STAIR_WIDTH := 112.0
 const STAIR_ART_HEIGHT := 168.0
 const LANDING_Y := 225.0
-const CROSS_HALL_Y := 1360.0
+const CROSS_HALL_Y := COURTYARD_END + 180.0
+const WING_MIDPOINT := WING_WIDTH / 2.0
+const UPPER_WALL_DOOR_Y := COURTYARD_END + 120.0
 
 const FLOOR_SECTIONS := [
 	Rect2(0, 0, WING_WIDTH, COURTYARD_END),
@@ -44,18 +46,18 @@ const RIGHT_INSIDE := WIDTH - WING_WIDTH + 76
 # Each entrance has a title, still image, trigger center, and direction into the hallway.
 const ROOMS := [
 	[
-		["PRINCIPAL'S OFFICE", "principal.jpg", Vector2(LEFT_OUTSIDE, 520), Vector2.RIGHT],
-		["CLASSROOM 1", "Class.jpg", Vector2(LEFT_INSIDE, 775), Vector2.LEFT],
-		["CLASSROOM 2", "Class.jpg", Vector2(RIGHT_INSIDE, 775), Vector2.RIGHT],
-		["LIBRARY", "lib.jpg", Vector2(RIGHT_OUTSIDE, 520), Vector2.LEFT],
+		["PRINCIPAL'S OFFICE", "principal.jpg", Vector2(LEFT_OUTSIDE, 1040), Vector2.RIGHT],
+		["CLASSROOM 1", "Class.jpg", Vector2(LEFT_INSIDE, 1550), Vector2.LEFT],
+		["CLASSROOM 2", "Class.jpg", Vector2(RIGHT_INSIDE, 1550), Vector2.RIGHT],
+		["LIBRARY", "lib.jpg", Vector2(RIGHT_OUTSIDE, 1040), Vector2.LEFT],
 	], [
-		["TEACHER'S OFFICE", "teachroom.jpg", Vector2(LEFT_OUTSIDE, 520), Vector2.RIGHT],
-		["CLASSROOM 3", "Class.jpg", Vector2(LEFT_INSIDE, 775), Vector2.LEFT],
-		["CLASSROOM 4", "Class.jpg", Vector2(RIGHT_INSIDE, 775), Vector2.RIGHT],
-		["INFIRMARY", "inf.jpg", Vector2(RIGHT_OUTSIDE, 520), Vector2.LEFT],
-		["BATHROOM", "BTHROOM.jpg", Vector2(745, 1300), Vector2.DOWN],
-		["STORAGE ROOM", "storage room.jpg", Vector2(1200, 1300), Vector2.DOWN],
-		["TEACHER'S LOUNGE", "teachroom.jpg", Vector2(1655, 1300), Vector2.DOWN],
+		["TEACHER'S OFFICE", "teachroom.jpg", Vector2(LEFT_OUTSIDE, 1040), Vector2.RIGHT],
+		["CLASSROOM 3", "Class.jpg", Vector2(LEFT_INSIDE, 1550), Vector2.LEFT],
+		["CLASSROOM 4", "Class.jpg", Vector2(RIGHT_INSIDE, 1550), Vector2.RIGHT],
+		["INFIRMARY", "inf.jpg", Vector2(RIGHT_OUTSIDE, 1040), Vector2.LEFT],
+		["BATHROOM", "BTHROOM.jpg", Vector2(1490, UPPER_WALL_DOOR_Y), Vector2.DOWN],
+		["STORAGE ROOM", "storage room.jpg", Vector2(2400, UPPER_WALL_DOOR_Y), Vector2.DOWN],
+		["TEACHER'S LOUNGE", "teachroom.jpg", Vector2(3310, UPPER_WALL_DOOR_Y), Vector2.DOWN],
 	], [],
 ]
 
@@ -124,8 +126,8 @@ func show_floor(floor_index: int) -> void:
 		_add_portal({
 			"title": "ROOFTOP EDGE",
 			"image": "res://Assets/Backgrounds/roof.jpg",
-			"bounds": Rect2(1114, 1438, 172, 84),
-			"landing": Vector2(1200, 1320) - feet_offset,
+			"bounds": Rect2(WIDTH / 2.0 - 86, HEIGHT - 162, 172, 84),
+			"landing": Vector2(WIDTH / 2.0, HEIGHT - 280) - feet_offset,
 		})
 
 	for wing_start in [0, WIDTH - WING_WIDTH]:
@@ -151,14 +153,14 @@ func open_nearby_door(body: Node2D) -> void:
 
 func _add_stair(wing_start: int, change: int) -> void:
 	var up := change > 0
-	var x := wing_start + (313 if up else 107)
-	var arrival_x := wing_start + (107 if up else 313)
+	var wing_center := wing_start + WING_MIDPOINT
+	var lane_offset := 206.0 if up else -206.0
 	var destination := FLOOR_NAMES[current_floor + change].trim_suffix(" FLOOR")
 	_add_portal({
 		"title": ("UP  /  " if up else "DOWN  /  ") + destination,
 		"floor": current_floor + change,
-		"bounds": Rect2(x - STAIR_WIDTH / 2.0, STAIR_Y - 54, STAIR_WIDTH, 108),
-		"landing": Vector2(arrival_x, LANDING_Y),
+		"bounds": Rect2(wing_center + lane_offset - STAIR_WIDTH / 2.0, STAIR_Y - 54, STAIR_WIDTH, 108),
+		"landing": Vector2(wing_center - lane_offset, LANDING_Y),
 	})
 
 
@@ -191,10 +193,10 @@ func chase_waypoint(from: Vector2, to: Vector2) -> Vector2:
 	if from_wing == to_wing:
 		return to
 	if from_wing != 0:
-		return Vector2(210 if from_wing < 0 else 2190, CROSS_HALL_Y + 25)
-	if to_wing == 0 or (to_wing < 0 and from.x < 300) or (to_wing > 0 and from.x > 2100):
+		return Vector2(WING_MIDPOINT if from_wing < 0 else WIDTH - WING_MIDPOINT, CROSS_HALL_Y + 25)
+	if to_wing == 0 or (to_wing < 0 and from.x < WING_WIDTH - 120) or (to_wing > 0 and from.x > WIDTH - WING_WIDTH + 120):
 		return to
-	return Vector2(210 if to_wing < 0 else 2190, CROSS_HALL_Y + 25)
+	return Vector2(WING_MIDPOINT if to_wing < 0 else WIDTH - WING_MIDPOINT, CROSS_HALL_Y + 25)
 
 
 func _upper_wing(point: Vector2) -> int:
@@ -215,7 +217,7 @@ func _draw_floor() -> void:
 	for section: Rect2 in FLOOR_SECTIONS:
 		floor_layer.draw_texture_rect(tile, Rect2(section.position * tile_scale, section.size * tile_scale), true, Color("#737373"))
 	if current_floor == 0:
-		var locker := Rect2(Vector2(880, 1236) * tile_scale, Vector2(770, 350) * tile_scale)
+		var locker := Rect2(Vector2(1760, COURTYARD_END + 56) * tile_scale, Vector2(1540, HEIGHT - COURTYARD_END - 70) * tile_scale)
 		floor_layer.draw_texture_rect(LOCKER_TILE, locker, true, Color("#919191"))
 
 
