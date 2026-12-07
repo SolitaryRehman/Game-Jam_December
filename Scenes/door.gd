@@ -28,7 +28,7 @@ func configure(inward: Vector2) -> void:
 	sprite.scale = Vector2.ONE * ART_SCALE
 	sprite.position = -inward * (36.0 if vertical else 93.0 if inward == Vector2.DOWN else 29.0)
 	sprite.frame_changed.connect(_on_frame_changed)
-	sprite.animation_finished.connect(_finish_opening)
+	sprite.animation_finished.connect(_finish_animation)
 
 	var size: Vector2 = detector.shape.size
 	var detector_offset := detector.position * ART_SCALE
@@ -72,6 +72,16 @@ func open() -> void:
 	sprite.play()
 
 
+func close() -> void:
+	opened = false
+	sprite.play_backwards()
+
+
+func exit_position() -> Vector2:
+	# Start on the hallway side of the wall so the player can walk out under physics.
+	return to_global(-hallway_direction * 40.0)
+
+
 func try_enter(body: Node2D, hitbox: CollisionShape2D, requested_velocity: Vector2) -> void:
 	if not opened or requested_velocity.dot(hallway_direction) >= 0.0:
 		return
@@ -94,5 +104,5 @@ func _make_area(size: Vector2, center: Vector2) -> Area2D:
 	return area
 
 
-func _finish_opening() -> void:
-	opened = true
+func _finish_animation() -> void:
+	opened = sprite.frame != 0

@@ -5,6 +5,8 @@ extends CharacterBody2D
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 
+var doorway_velocity := Vector2.ZERO
+
 
 func _physics_process(delta: float) -> void:
 	var requested_velocity := get_move_velocity(delta)
@@ -20,4 +22,6 @@ func _physics_process(delta: float) -> void:
 
 
 func get_move_velocity(_delta: float) -> Vector2:
+	if not doorway_velocity.is_zero_approx():
+		return doorway_velocity
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down") * move_speed

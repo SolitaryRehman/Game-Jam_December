@@ -1,5 +1,8 @@
 extends Node2D
 
+const DOOR_EXIT_SPEED := 235.0
+const DOOR_EXIT_SECONDS := 0.55
+
 @onready var characters: Node2D = $Characters
 @onready var player: CharacterBody2D = $Characters/CharacterBody2D
 @onready var player_hitbox: CollisionShape2D = $Characters/CharacterBody2D/CollisionShape2D
@@ -10,6 +13,8 @@ extends Node2D
 @onready var floor_name: Label = $HallwayHUD/FloorName
 
 var room_landing: Vector2
+var room_door: CharacterBody2D
+var exiting_room := false
 var depth_sprites: Array[AnimatedSprite2D] = []
 var frame_bottoms: Dictionary[Texture2D, float] = {}
 
@@ -24,12 +29,12 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not room_view.visible and event.is_action_pressed(&"interact"):
+	if not room_view.visible and not exiting_room and event.is_action_pressed(&"interact"):
 		school.open_nearby_door(player)
 
 
 func _physics_process(delta: float) -> void:
-	if room_view.visible:
+	if room_view.visible or exiting_room:
 		return
 	var requested_velocity: Vector2 = player.get_move_velocity(delta)
 	if not requested_velocity.is_zero_approx():
@@ -68,7 +73,7 @@ func _on_portal_entered(body: Node2D, portal: Dictionary, source_floor: int) -> 
 
 
 func _activate_portal(portal: Dictionary, source_floor: int) -> void:
-	if room_view.visible or source_floor != school.current_floor:
+	if room_view.visible or exiting_room or source_floor != school.current_floor:
 		return
 
 	if portal.has("floor"):
@@ -86,14 +91,35 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 		return
 
 	room_landing = portal["landing"]
+	room_door = portal.get("door") as CharacterBody2D
 	_set_character_movement(false)
 	room_view.show_room(load(portal["image"]) as Texture2D, portal["title"], "")
 
 
 func _return_to_floor() -> void:
-	_place_player(room_landing)
+	if not room_view.visible:
+		return
+	if not is_instance_valid(room_door):
+		_place_player(room_landing)
+		room_view.hide()
+		_set_character_movement(true)
+		return
+
+	exiting_room = true
+	var hitbox_offset := player_hitbox.global_position - player.global_position
+	_place_player(school.to_local(room_door.exit_position() - hitbox_offset))
+	player.add_collision_exception_with(konna)
+	player.doorway_velocity = room_door.hallway_direction * DOOR_EXIT_SPEED
 	room_view.hide()
-	_set_character_movement(true)
+	player.set_physics_process(true)
+
+	await get_tree().create_timer(DOOR_EXIT_SECONDS, false, true).timeout
+	player.doorway_velocity = Vector2.ZERO
+	player.remove_collision_exception_with(konna)
+	room_door.close()
+	room_door = null
+	konna.set_physics_process(true)
+	exiting_room = false
 
 
 func _place_player(landing: Vector2) -> void:

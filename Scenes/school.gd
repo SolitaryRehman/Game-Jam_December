@@ -105,9 +105,7 @@ func show_floor(floor_index: int) -> void:
 			"image": "res://Assets/Backgrounds/" + room[1],
 			"bounds": Rect2(center - size / 2.0, size),
 			"landing": center + inward * 160.0 - feet_offset,
-			"door": true,
 		}
-		portals.append(portal)
 		var door := DOOR.instantiate() as CharacterBody2D
 		door.position = center
 		door.collision_layer = 0
@@ -117,6 +115,8 @@ func show_floor(floor_index: int) -> void:
 		door.configure(inward)
 		if inward == Vector2.DOWN:
 			door.clip_behind_lintel(to_global(Vector2(center.x, DOOR_FRAME_TOP)).y)
+		portal["door"] = door
+		portals.append(portal)
 		door.entered.connect(_on_body_entered.bind(portal, current_floor))
 		doors.append(door)
 
