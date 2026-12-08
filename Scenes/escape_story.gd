@@ -207,6 +207,7 @@ func room_left() -> void:
 
 
 func floor_changed() -> void:
+	interrupt_room_activity()
 	opening.pursuit_delay = 0.0
 	if opening.room_pursuit:
 		game.konna.hide()
@@ -272,6 +273,7 @@ func allow_portal(title: String) -> bool:
 
 
 func room_entered(title: String) -> void:
+	interrupt_room_activity()
 	pickup = ""
 	if bandage_rooms.get(title, false):
 		_spot("bandage", BANDAGE_SPOTS[title], "Pick up the bandages")

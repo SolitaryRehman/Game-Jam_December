@@ -38,6 +38,9 @@ func _ready() -> void:
 	running_audio = _footstep_track(RUNNING)
 	ladder_audio = _footstep_track(LADDER_WALK)
 	first_chase_audio.stream = FIRST_CHASE
+	first_chase_audio.bus = &"Music"
+	for effect in [minigame_audio, slash_audio, damage_audio]:
+		effect.bus = &"SFX"
 	add_child(first_chase_audio)
 	add_child(minigame_audio)
 	slash_audio.stream = SLASH_SOUND
@@ -56,6 +59,7 @@ func _ready() -> void:
 
 func _footstep_track(source: AudioStreamMP3) -> AudioStreamPlayer:
 	var track := AudioStreamPlayer.new()
+	track.bus = &"SFX"
 	var loop := source.duplicate() as AudioStreamMP3
 	loop.loop = true
 	track.stream = loop

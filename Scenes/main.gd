@@ -20,24 +20,25 @@ var lurker_gain := 0.0
 
 
 func _ready() -> void:
-	menu_music = _loop(MENU_MUSIC, 0.0)
+	menu.restore_settings()
+	menu_music = _loop(MENU_MUSIC, 0.0, &"SFX")
 	menu_music.process_mode = Node.PROCESS_MODE_ALWAYS
-	wind = _loop(WIND, 0.0)
-	lurker = _loop(LURKER, -80.0)
+	wind = _loop(WIND, 0.0, &"Music")
+	lurker = _loop(LURKER, -80.0, &"Music")
 	wind.stream_paused = true
 	lurker.stream_paused = true
-	menu.restore_display_settings()
 	menu.resume_requested.connect(_continue_game)
 	menu.new_game_requested.connect(_new_game)
 	menu.open(not Checkpoint.read().is_empty())
 
 
-func _loop(source: AudioStreamMP3, initial_volume: float) -> AudioStreamPlayer:
+func _loop(source: AudioStreamMP3, initial_volume: float, bus: StringName) -> AudioStreamPlayer:
 	var track := AudioStreamPlayer.new()
 	var stream := source.duplicate() as AudioStreamMP3
 	stream.loop = true
 	track.stream = stream
 	track.volume_db = initial_volume
+	track.bus = bus
 	add_child(track)
 	track.play()
 	return track

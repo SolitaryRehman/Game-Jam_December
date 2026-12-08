@@ -90,6 +90,7 @@ func close() -> void:
 func _play_door_sound(sound: AudioStreamMP3) -> void:
 	if not is_instance_valid(door_audio):
 		door_audio = AudioStreamPlayer.new()
+		door_audio.bus = &"SFX"
 		add_child(door_audio)
 	door_audio.stream = sound
 	door_audio.play()

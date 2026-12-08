@@ -39,6 +39,16 @@ expand_margin_top = 3.0
 expand_margin_right = 3.0
 expand_margin_bottom = 3.0
 
+[sub_resource type="StyleBoxFlat" id="SliderTrack"]
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+bg_color = Color(0.23, 0.23, 0.23, 1)
+
+[sub_resource type="StyleBoxFlat" id="SliderFill"]
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+bg_color = Color(0.89, 0.88, 0.84, 1)
+
 [sub_resource type="Theme" id="Theme"]
 default_font = SubResource("Font")
 default_font_size = 19
@@ -52,6 +62,9 @@ Button/styles/hover = SubResource("ButtonHover")
 Button/styles/pressed = SubResource("ButtonHover")
 Button/styles/disabled = SubResource("ButtonDisabled")
 Button/styles/focus = SubResource("ButtonFocus")
+HSlider/styles/slider = SubResource("SliderTrack")
+HSlider/styles/grabber_area = SubResource("SliderFill")
+HSlider/styles/grabber_area_highlight = SubResource("SliderFill")
 
 [node name="Menu" type="Control"]
 process_mode = 3
@@ -146,12 +159,112 @@ mouse_default_cursor_shape = 2
 [node name="Settings" type="VBoxContainer" parent="Center/Panel/Content"]
 visible = false
 layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AudioTitle" type="Label" parent="Center/Panel/Content/Settings"]
+layout_mode = 2
+text = "AUDIO"
+
+[node name="Volumes" type="GridContainer" parent="Center/Panel/Content/Settings"]
+layout_mode = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 2
+columns = 3
+
+[node name="MasterLabel" type="Label" parent="Center/Panel/Content/Settings/Volumes"]
+layout_mode = 2
+text = "Master"
+
+[node name="Master" type="HSlider" parent="Center/Panel/Content/Settings/Volumes"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+mouse_default_cursor_shape = 2
+tooltip_text = "Overall volume for the game."
+step = 1.0
+value = 100.0
+
+[node name="MasterValue" type="Label" parent="Center/Panel/Content/Settings/Volumes"]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MusicLabel" type="Label" parent="Center/Panel/Content/Settings/Volumes"]
+layout_mode = 2
+text = "Music"
+
+[node name="Music" type="HSlider" parent="Center/Panel/Content/Settings/Volumes"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+mouse_default_cursor_shape = 2
+tooltip_text = "Volume for the first chase, Lurker, and wind tracks."
+step = 1.0
+value = 100.0
+
+[node name="MusicValue" type="Label" parent="Center/Panel/Content/Settings/Volumes"]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="SFXLabel" type="Label" parent="Center/Panel/Content/Settings/Volumes"]
+layout_mode = 2
+text = "SFX"
+
+[node name="SFX" type="HSlider" parent="Center/Panel/Content/Settings/Volumes"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+mouse_default_cursor_shape = 2
+tooltip_text = "Volume for the main menu track, footsteps, doors, and other sound effects."
+step = 1.0
+value = 100.0
+
+[node name="SFXValue" type="Label" parent="Center/Panel/Content/Settings/Volumes"]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="SectionBreak" type="HSeparator" parent="Center/Panel/Content/Settings"]
+layout_mode = 2
+
+[node name="DisplayTitle" type="Label" parent="Center/Panel/Content/Settings"]
+layout_mode = 2
+text = "DISPLAY"
 
 [node name="Fullscreen" type="CheckButton" parent="Center/Panel/Content/Settings"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 text = "Fullscreen"
+
+[node name="VSync" type="CheckButton" parent="Center/Panel/Content/Settings"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+tooltip_text = "Sync drawing to the display refresh to reduce screen tearing."
+text = "VSync"
+
+[node name="FrameRate" type="HBoxContainer" parent="Center/Panel/Content/Settings"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Label" type="Label" parent="Center/Panel/Content/Settings/FrameRate"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Frame rate limit"
+
+[node name="Limit" type="OptionButton" parent="Center/Panel/Content/Settings/FrameRate"]
+custom_minimum_size = Vector2(130, 34)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+tooltip_text = "Cap the frame rate to reduce GPU usage."
 
 [node name="Controls" type="VBoxContainer" parent="Center/Panel/Content"]
 visible = false
