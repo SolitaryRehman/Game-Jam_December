@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://brm7uv4gg4ug7"
+path="res://.godot/imported/take damage.mp3-4b984d348744d046366c77dec38ad4c3.mp3str"
+
+[deps]
+
+source_file="res://Assets/sounds/take damage.mp3"
+dest_files=["res://.godot/imported/take damage.mp3-4b984d348744d046366c77dec38ad4c3.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

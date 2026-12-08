@@ -4,12 +4,15 @@ const GAME_SCENE := preload("res://Scenes/game.tscn")
 const Game := preload("res://Scenes/game.gd")
 const Menu := preload("res://Scenes/menu.gd")
 const Checkpoint := preload("res://Scenes/checkpoint.gd")
+const MENU_MUSIC := preload("res://Assets/sounds/main menu music.mp3")
 const WIND := preload("res://Assets/sounds/wind sound.mp3")
 const LURKER := preload("res://Assets/sounds/lurker music.mp3")
 const LURKER_RANGE := 1050.0
 
 @onready var menu: Menu = $Menu
 var game: Game
+var menu_music: AudioStreamPlayer
+var menu_music_fade: Tween
 var wind: AudioStreamPlayer
 var lurker: AudioStreamPlayer
 var wind_gain := 1.0
@@ -17,8 +20,12 @@ var lurker_gain := 0.0
 
 
 func _ready() -> void:
+	menu_music = _loop(MENU_MUSIC, 0.0)
+	menu_music.process_mode = Node.PROCESS_MODE_ALWAYS
 	wind = _loop(WIND, 0.0)
 	lurker = _loop(LURKER, -80.0)
+	wind.stream_paused = true
+	lurker.stream_paused = true
 	menu.restore_display_settings()
 	menu.resume_requested.connect(_continue_game)
 	menu.new_game_requested.connect(_new_game)
@@ -37,15 +44,15 @@ func _loop(source: AudioStreamMP3, initial_volume: float) -> AudioStreamPlayer:
 
 
 func _process(delta: float) -> void:
-	var first_chase_playing := is_instance_valid(game) and game.first_chase_audio.playing
-	wind.stream_paused = first_chase_playing
-	lurker.stream_paused = first_chase_playing
-	if first_chase_playing:
+	var gameplay_music_paused := not is_instance_valid(game) or game.first_chase_audio.playing
+	wind.stream_paused = gameplay_music_paused
+	lurker.stream_paused = gameplay_music_paused
+	if gameplay_music_paused:
 		return
 	var proximity := 0.0
-	if is_instance_valid(game) and game.story.breathing_encounter_active():
+	if game.story.breathing_encounter_active():
 		proximity = 1.0
-	elif is_instance_valid(game) and game.story.active and game.konna.visible and not game.room_view.in_room and not game.story.cinematic:
+	elif game.story.active and game.konna.visible and not game.room_view.in_room and not game.story.cinematic:
 		var distance := game.player.global_position.distance_to(game.konna.global_position)
 		proximity = clampf(1.0 - distance / LURKER_RANGE, 0.0, 1.0)
 	wind_gain = move_toward(wind_gain, 0.0 if proximity > 0.0 else 1.0, delta * 3.5)
@@ -69,6 +76,9 @@ func _continue_game() -> void:
 
 
 func _create_game() -> void:
+	menu_music_fade = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	menu_music_fade.tween_property(menu_music, "volume_linear", 0.0, 2.0)
+	menu_music_fade.tween_callback(menu_music.stop)
 	game = GAME_SCENE.instantiate()
 	add_child(game)
 	game.room_view.main_menu_requested.connect(_show_main_menu)
@@ -82,4 +92,9 @@ func _show_main_menu() -> void:
 	game.queue_free()
 	game = null
 	get_tree().paused = false
+	wind.stream_paused = true
+	lurker.stream_paused = true
+	menu_music_fade.kill()
+	menu_music.volume_db = 0.0
+	menu_music.play(0.0)
 	menu.open(not Checkpoint.read().is_empty())

@@ -8,6 +8,8 @@ const SchoolLayout := preload("res://Scenes/school.gd")
 const RUNNING := preload("res://Assets/sounds/running sound.mp3")
 const LADDER_WALK := preload("res://Assets/sounds/walking sound.mp3")
 const FIRST_CHASE := preload("res://Assets/sounds/horror chase scene 1.mp3")
+const SLASH_SOUND := preload("res://Assets/sounds/slash sound.mp3")
+const DAMAGE_SOUND := preload("res://Assets/sounds/take damage.mp3")
 
 @onready var characters: Node2D = $Playfield/Hallway/Characters
 @onready var player: CharacterBody2D = $Playfield/Hallway/Characters/CharacterBody2D
@@ -21,13 +23,15 @@ const FIRST_CHASE := preload("res://Assets/sounds/horror chase scene 1.mp3")
 var room_landing: Vector2
 var room_door: CharacterBody2D
 var exiting_room := false
-var depth_sprites: Array[AnimatedSprite2D] = []
+var depth_sprites: Array[Node2D] = []
 var frame_bottoms: Dictionary[Texture2D, float] = {}
 var elapsed_time := 0.0
 var running_audio: AudioStreamPlayer
 var ladder_audio: AudioStreamPlayer
 var first_chase_audio := AudioStreamPlayer.new()
 var minigame_audio := AudioStreamPlayer.new()
+var slash_audio := AudioStreamPlayer.new()
+var damage_audio := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -36,6 +40,10 @@ func _ready() -> void:
 	first_chase_audio.stream = FIRST_CHASE
 	add_child(first_chase_audio)
 	add_child(minigame_audio)
+	slash_audio.stream = SLASH_SOUND
+	damage_audio.stream = DAMAGE_SOUND
+	add_child(slash_audio)
+	add_child(damage_audio)
 	konna.school = school
 	story.prepare(self)
 	camera.school = school
@@ -137,17 +145,25 @@ func _process(delta: float) -> void:
 	room_view.get_node("HUD/Objective").text = story.objective()
 	if room_view.in_room:
 		return
+	story.escape._update_ladder()
 	depth_sprites.sort_custom(_draws_before)
 	for index in depth_sprites.size():
 		depth_sprites[index].z_index = index + 1
 
 
-func _draws_before(a: AnimatedSprite2D, b: AnimatedSprite2D) -> bool:
-	var bottom_a := _sprite_bottom(a)
-	var bottom_b := _sprite_bottom(b)
+func _draws_before(a: Node2D, b: Node2D) -> bool:
+	var bottom_a := _draw_depth(a)
+	var bottom_b := _draw_depth(b)
 	if bottom_a == bottom_b:
 		return a.get_instance_id() < b.get_instance_id()
 	return bottom_a < bottom_b
+
+
+func _draw_depth(sprite: Node2D) -> float:
+	if sprite == story.escape.ladder:
+		var vertical_offset := sprite.global_position.y - player.global_position.y
+		return _sprite_bottom(player.sprite) + vertical_offset
+	return _sprite_bottom(sprite as AnimatedSprite2D)
 
 
 func _sprite_bottom(sprite: AnimatedSprite2D) -> float:
@@ -188,15 +204,20 @@ func _activate_portal(portal: Dictionary, source_floor: int) -> void:
 
 	if school.story_routes and not story.escape.allow_portal(portal["title"]):
 		return
+	var followed: bool = (
+		konna.visible and konna.is_physics_processing()
+		and konna.global_position.distance_to(player.global_position) <= 485.0
+		and konna.detects_target(false)
+	)
 	room_landing = portal["landing"]
 	room_door = portal.get("door") as CharacterBody2D
 	_set_character_movement(false)
-	await room_view.transition_to(_show_room.bind(portal))
+	await room_view.transition_to(_show_room.bind(portal, followed))
 
 
-func _show_room(portal: Dictionary) -> void:
+func _show_room(portal: Dictionary, followed := false) -> void:
 	room_view.show_room(load(portal["image"]) as Texture2D, portal["title"], "")
-	story.room_entered(portal["title"])
+	story.room_entered(portal["title"], followed)
 
 
 func _return_to_floor() -> void:
@@ -258,7 +279,7 @@ func _set_character_movement(enabled: bool) -> void:
 
 func _update_floor_label() -> void:
 	room_view.set_floor_title(school.FLOOR_NAMES[school.current_floor])
-	depth_sprites.assign([player.sprite, konna.sprite])
+	depth_sprites.assign([player.sprite, konna.sprite, story.escape.ladder])
 	for door: CharacterBody2D in school.doors:
 		depth_sprites.append(door.sprite)
 	for sprite in depth_sprites:

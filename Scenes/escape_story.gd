@@ -10,6 +10,23 @@ const VERTICAL := preload("res://Assets/ladder/ladder vertical.png")
 const GOOD := preload("res://Assets/Endings/good ending.jpg")
 const BAD := preload("res://Assets/Endings/bad ending.jpg")
 const DEATH := preload("res://Assets/Endings/death ending.jpg")
+const GOOD_ENDING_LINES := [
+	[Rect2(42, 68, 715, 159), "After running away from the school with your exam papers, you try to forget about the woman and whatever happened that night inside the school."],
+	[Rect2(523, 292, 714, 132), "You top your grade and actually start studying for a change. Life feels good... a little too good..."],
+]
+const BAD_ENDING_BOX := Rect2(0, 495, 699, 184)
+const BAD_ENDING_LINES := [
+	[BAD_ENDING_BOX, "You fall to your knees after the woman slits your throat. As the life slowly drains from you, the last thing you feel is your corpse being dragged out of the school. There is nothing you could have done to stop the woman."],
+]
+const FALL_ENDING_LINES := [
+	[BAD_ENDING_BOX, "You hit the ground with the exam papers still in your hand. As the pages scatter across the alley, footsteps stop beside you. The last thing you feel is someone dragging you into the dark."],
+]
+const SANITY_ENDING_LINES := [
+	[Rect2(74, 117, 677, 136), "You lie there, mindless, while the school bell rings in the dark. It rings once more, and something inside your head answers in your voice."],
+]
+const HEALTH_ENDING_LINES := [
+	[Rect2(74, 117, 677, 136), "The floor feels warm where you’re lying. Your heartbeat goes quiet, but the footsteps don’t. They stop just close enough for you to hear her kneel."],
+]
 const SCARED := preload("res://Assets/Player/scared.png")
 const OFFICE_NAME := "TEACHER'S OFFICE"
 const LOUNGE := "TEACHER'S LOUNGE"
@@ -30,7 +47,15 @@ const BANDAGE_SOUNDS := [
 ]
 const LOCK_PICK_SOUND := preload("res://Assets/sounds/lock pick.mp3")
 const WIRE_CUT_SOUND := preload("res://Assets/sounds/wire cutter.mp3")
+const LADDER_PLACE_SOUND := preload("res://Assets/sounds/ladder placement clank.mp3")
 const FLOOR_DELAY := 8.0
+const BANDAGE_SPOTS := {
+	INFIRMARY: Rect2(216, 385, 72, 50),
+	"BATHROOM": Rect2(740, 413, 72, 50),
+	"CLASSROOM 1": Rect2(516, 397, 72, 50),
+	"CLASSROOM 3": Rect2(352, 344, 72, 50),
+	"CLASSROOM 4": Rect2(650, 407, 72, 50),
+}
 
 var opening
 var game
@@ -38,12 +63,13 @@ var hud
 var step := Step.INACTIVE
 var challenge := Challenge.NONE
 var office_unlocked := false
-var has_file := false
 var knows_code := false
 var has_exams := false
 var passcode := ""
 var digits := ""
 var pickup := ""
+var bandage_stock := 0
+var bandage_rooms: Dictionary = {}
 var items: Dictionary = {}
 var panel: PanelContainer
 var panel_content: VBoxContainer
@@ -62,6 +88,7 @@ var fence_inspected := false
 var carry_direction := Vector2.DOWN
 var respawn_left := 0.0
 var hit_cooldown := 0.0
+var damage_pending := false
 var lock_angle := 0.0
 var lock_width := PICK_WIDTH
 var lock_target := 0.0
@@ -90,7 +117,7 @@ func prepare(owner_story) -> void:
 	opening.marks.draw.connect(_draw_challenge)
 	_add_item("bandage", 2, "BANDAGE", "Use the bandages", _use_bandage)
 	_add_item("file", 3, "FILE", "Read the passcode file", _read_file)
-	_add_item("exams", 0, "EXAMS", "Exam papers")
+	_add_item("exams", 0, "EXAMS", "View the exam papers", _view_document.bind("EXAMS", "EXAM PAPERS"))
 	_add_item("pin", 5, "PIN", "Pick the main gate lock", _use_pin)
 	_add_item("cutter", 4, "CUTTER", "Cut the rooftop fence", _use_cutter)
 
@@ -99,6 +126,14 @@ func begin() -> void:
 	step = Step.INFIRMARY
 	passcode = str(randi_range(1000, 9999))
 	game.school.story_routes = true
+	_roll_bandage_rooms()
+
+
+func _roll_bandage_rooms() -> void:
+	bandage_rooms.clear()
+	for title: String in BANDAGE_SPOTS:
+		var chance := 0.8 if title == "BATHROOM" else 0.4
+		bandage_rooms[title] = title == INFIRMARY or randf() < chance
 
 
 func checkpoint_data() -> Dictionary:
@@ -109,6 +144,8 @@ func checkpoint_data() -> Dictionary:
 	return {
 		"inventory": inventory,
 		"passcode": passcode,
+		"bandage_stock": bandage_stock,
+		"bandage_rooms": bandage_rooms.duplicate(),
 		"ladder_position": ladder_position,
 		"ladder_floor": ladder_floor,
 		"ladder_vertical": ladder_vertical,
@@ -134,6 +171,15 @@ func restore_checkpoint(data: Dictionary) -> void:
 	knows_code = point >= Checkpoint.Point.EXAMS
 	has_exams = "exams" in data["inventory"]
 	passcode = data["passcode"]
+	bandage_stock = clampi(int(data.get("bandage_stock", int("bandage" in data["inventory"]))), 0, BANDAGE_SPOTS.size())
+	var saved_rooms: Variant = data.get("bandage_rooms")
+	if saved_rooms is Dictionary and not saved_rooms.is_empty():
+		bandage_rooms = saved_rooms.duplicate()
+	else:
+		_roll_bandage_rooms()
+		bandage_rooms[INFIRMARY] = point == Checkpoint.Point.LIBRARY
+	if step == Step.INFIRMARY and bandage_stock > 0:
+		step = Step.BANDAGE
 	ladder_position = data.get("ladder_position", ladder_position)
 	ladder_floor = data.get("ladder_floor", ladder_floor)
 	ladder_vertical = data.get("ladder_vertical", ladder_vertical)
@@ -142,7 +188,9 @@ func restore_checkpoint(data: Dictionary) -> void:
 	ladder.flip_v = bool(flip.y)
 	fence_inspected = point == Checkpoint.Point.FENCE
 	for id: String in items:
-		items[id].set_meta(&"owned", id in data["inventory"])
+		items[id].set_meta(&"owned", id != "file" and id in data["inventory"])
+	if point >= Checkpoint.Point.GATE:
+		items["pin"].set_meta(&"owned", false)
 	_refresh_items()
 	route_marks.queue_redraw()
 
@@ -161,6 +209,11 @@ func room_left() -> void:
 
 
 func floor_changed() -> void:
+	opening.pursuit_delay = 0.0
+	if opening.room_pursuit:
+		game.konna.hide()
+		game.konna.set_physics_process(false)
+	opening.room_pursuit = false
 	if step == Step.INACTIVE or step == Step.ENDING:
 		return
 	game.konna.hide()
@@ -224,21 +277,19 @@ func allow_portal(title: String) -> bool:
 
 func room_entered(title: String) -> void:
 	pickup = ""
+	if bandage_rooms.get(title, false):
+		_spot("bandage", BANDAGE_SPOTS[title], "Pick up the bandages")
 	match title:
-		INFIRMARY:
-			if step == Step.INFIRMARY:
-				_spot("bandage", Rect2(216, 385, 72, 50), "Pick up the bandages")
 		OFFICE_NAME:
 			if step == Step.OFFICE:
 				step = Step.CODE
 				game.save_checkpoint(Checkpoint.Point.KEYPAD)
 			if step == Step.CODE:
-				_spot("office_note", Rect2(745, 181, 72, 53), "Check the office shelf")
 				_make_room_button("KEYPAD", Rect2(599, 380, 154, 48), _show_keypad)
 				opening._notice("The exam papers are behind a keypad.")
 		LOUNGE:
 			if step == Step.CODE and not knows_code:
-				_spot("passcode", Rect2(616, 290, 76, 53), "Pick up the passcode file")
+				_spot("file", Rect2(616, 290, 76, 53), "Pick up the passcode file")
 		CLASSROOM:
 			if step == Step.PIN:
 				_spot("pin", Rect2(585, 407, 66, 46), "Pick up the black hair pin")
@@ -269,13 +320,12 @@ func _spot(kind: String, rect: Rect2, hint: String) -> void:
 func take_pickup() -> void:
 	match pickup:
 		"bandage":
-			step = Step.BANDAGE
+			bandage_rooms[opening.current_room] = false
+			bandage_stock += 1
+			if step == Step.INFIRMARY:
+				step = Step.BANDAGE
 			_pick_up("bandage", "Select the bandages to treat the injury.")
-		"office_note":
-			has_file = true
-			_pick_up("file", "The keypad code is filed somewhere on the first floor.")
-		"passcode":
-			has_file = true
+		"file":
 			knows_code = true
 			_pick_up("file", "Read the file to see the keypad code.")
 		"pin":
@@ -329,25 +379,42 @@ func _add_item(id: String, slot: int, label: String, tip: String, action := Call
 
 
 func _refresh_items() -> void:
+	var bandage: Button = items["bandage"]
+	bandage.set_meta(&"owned", bandage_stock > 0)
+	bandage.text = "×%d" % bandage_stock if bandage_stock > 1 else ""
 	for button: Button in items.values():
 		button.visible = button.get_meta(&"owned", false)
 	opening._pack_inventory.call_deferred()
 
 
 func _read_file() -> void:
-	if not has_file or blocks_exit() or hud.transitioning:
+	if items["file"].get_meta(&"owned", false):
+		_view_document("FILE", "STAFF FILE", "Teacher's office keypad\n" + passcode)
+
+
+func _view_document(art: String, title: String, caption := "") -> void:
+	if opening.blocks_room_exit() or hud.transitioning or opening.cinematic:
 		return
-	_open_panel(Rect2(265, 182, 443, 290), "STAFF FILE")
-	var detail := Label.new()
-	detail.text = "Teacher's office keypad\n\n" + passcode if knows_code else "The keypad code is filed somewhere on the first floor."
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel_content.add_child(detail)
+	_open_panel(Rect2(265, 136, 443, 380), title)
+	var mount := PanelContainer.new()
+	mount.add_theme_stylebox_override("panel", opening._solid_box(Color("#eeeae0"), Color("#2a2928")))
+	panel_content.add_child(mount)
+	var illustration := TextureRect.new()
+	illustration.custom_minimum_size.y = 220
+	illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	illustration.texture = opening.ITEM_ART[art]
+	mount.add_child(illustration)
+	if not caption.is_empty():
+		var detail := Label.new()
+		detail.text = caption
+		detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		panel_content.add_child(detail)
 	_panel_button(panel_content, "CLOSE", _close_panel)
 
 
 func _show_keypad() -> void:
-	if step != Step.CODE or blocks_exit() or hud.transitioning:
+	if step != Step.CODE or opening.blocks_room_exit() or hud.transitioning:
 		return
 	digits = ""
 	_open_panel(Rect2(333, 129, 306, 415), "KEYPAD")
@@ -383,7 +450,6 @@ func _check_code() -> void:
 	_close_panel()
 	_clear_room_button()
 	opening.hotspot.hide()
-	has_file = false
 	_remove_item("file")
 	has_exams = true
 	step = Step.EXAMS
@@ -449,12 +515,12 @@ func _clear_room_button() -> void:
 
 
 func _use_bandage() -> void:
-	if step == Step.BANDAGE and not opening.current_room.is_empty() and opening.stage != opening.Stage.PRAYING:
+	if bandage_stock > 0 and not opening.current_room.is_empty() and opening.stage != opening.Stage.PRAYING:
 		if _start_challenge(Challenge.HEAL, 20):
 			clockwise = randf() >= 0.5
 			laps_left = randi_range(1, 3)
 			_rotation_prompt()
-	elif step == Step.BANDAGE:
+	elif bandage_stock > 0 and opening.current_room.is_empty():
 		opening._notice("You can only use bandages in a room.")
 
 
@@ -478,7 +544,7 @@ func _use_cutter() -> void:
 
 
 func _start_challenge(kind: Challenge, initial: float) -> bool:
-	if blocks_exit() or hud.transitioning:
+	if blocks_exit() or hud.transitioning or opening.blocks_room_exit():
 		return false
 	challenge = kind
 	if is_instance_valid(room_button):
@@ -547,13 +613,16 @@ func _score(points: float) -> void:
 	_clear_room_button()
 	match finished:
 		Challenge.HEAL:
-			step = Step.OFFICE
-			_remove_item("bandage")
+			if step == Step.BANDAGE:
+				step = Step.OFFICE
+			bandage_stock -= 1
+			_refresh_items()
 			opening.health().value += 65
 			opening._portrait(SCARED)
-			opening._notice("The bleeding has stopped. Find the teacher's office.")
+			opening._notice("The bleeding has stopped.")
 		Challenge.PICK:
 			step = Step.CUTTER
+			_remove_item("pin")
 			opening._notice("The lock opened, but the gate is bolted from outside. Find another way to escape.")
 			game.save_checkpoint(Checkpoint.Point.GATE)
 		Challenge.CUT:
@@ -631,21 +700,17 @@ func _process(delta: float) -> void:
 		respawn_left = maxf(respawn_left - delta, 0.0)
 		if respawn_left == 0.0:
 			_spawn_konna()
-	_update_ladder()
 
 
 func _physics_process(delta: float) -> void:
 	var opening_chase: bool = opening.stage == opening.Stage.FIND_LIBRARY
-	if (step == Step.INACTIVE and not opening_chase) or step == Step.ENDING or hud.in_room or hud.transitioning or opening.cinematic:
+	if (step == Step.INACTIVE and not opening_chase and not opening.room_pursuit) or step == Step.ENDING or hud.in_room or hud.transitioning or opening.cinematic or game.exiting_room:
 		return
 	hit_cooldown = maxf(0, hit_cooldown - delta)
-	if (opening_chase or (konna_moves() and game.konna.chasing)) and game.konna.visible and hit_cooldown == 0.0:
+	if (opening_chase or ((konna_moves() or opening.room_pursuit) and game.konna.chasing)) and game.konna.visible and hit_cooldown == 0.0 and not damage_pending:
 		var distance: float = game.konna.global_position.distance_to(game.player.global_position)
 		if distance <= 136.0:
-			hit_cooldown = 0.85
-			opening.health().value -= 16
-			opening.sanity().value -= 20
-			opening._notice("Konna caught you. Run!")
+			apply_konna_damage()
 	if opening.health().value <= 0 or opening.sanity().value <= 0:
 		_end(false)
 		return
@@ -655,7 +720,39 @@ func _physics_process(delta: float) -> void:
 			if carrying:
 				opening._notice("Press E to place the ladder first.")
 			else:
-				_end(ladder_placed)
+				_end(ladder_placed, not ladder_placed)
+
+
+func apply_konna_damage(play_slash := true) -> void:
+	if play_slash:
+		damage_pending = true
+		game.slash_audio.play()
+		await get_tree().create_timer(game.slash_audio.stream.get_length(), false).timeout
+		damage_pending = false
+		if step == Step.ENDING:
+			return
+	hit_cooldown = 0.85
+	opening.health().value -= 16
+	opening.sanity().value -= 20
+	game.damage_audio.play()
+	opening._notice("Konna caught you. Run!")
+	if play_slash and (opening.health().value <= 0 or opening.sanity().value <= 0):
+		_end(false)
+
+
+func interrupt_room_activity() -> void:
+	if is_instance_valid(panel):
+		_close_panel()
+	if challenge == Challenge.NONE:
+		return
+	challenge = Challenge.NONE
+	held = false
+	rotation = 0.0
+	reverse_rotation = 0.0
+	rotation_time = 0.0
+	mouse_angle = NAN
+	if is_instance_valid(room_button):
+		room_button.show()
 
 
 func hall_interact() -> bool:
@@ -674,6 +771,7 @@ func hall_interact() -> bool:
 			ladder_vertical = true
 			ladder.flip_h = false
 			ladder.flip_v = false
+			game.play_minigame_sound(LADDER_PLACE_SOUND)
 			opening._notice("Ladder placed. Walk down to escape.")
 		else:
 			ladder_position = point
@@ -722,7 +820,7 @@ func _crop_ladder(texture: Texture2D) -> AtlasTexture:
 	return crop
 
 
-func _end(safe: bool) -> void:
+func _end(safe: bool, fell: bool = false) -> void:
 	if step == Step.ENDING:
 		return
 	step = Step.ENDING
@@ -732,16 +830,23 @@ func _end(safe: bool) -> void:
 	ladder.hide()
 	opening.status.hide()
 	route_marks.queue_redraw()
-	await hud.transition_to(_show_ending)
+	await hud.transition_to(_show_ending.bind(fell))
 
 
-func _show_ending() -> void:
+func _show_ending(fell: bool) -> void:
 	opening.picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	opening.picture.modulate.a = 1.0
 	opening._cinematic(ending_texture, Rect2(0, 0, 1280, 720))
-	opening.next.text = "MAIN MENU"
-	opening.next.show()
-	opening.next.grab_focus()
+	var lines := HEALTH_ENDING_LINES
+	match ending_texture:
+		GOOD:
+			lines = GOOD_ENDING_LINES
+		BAD:
+			lines = FALL_ENDING_LINES if fell else BAD_ENDING_LINES
+		DEATH:
+			if opening.health().value > 0.0 and opening.sanity().value <= 0.0:
+				lines = SANITY_ENDING_LINES
+	opening.show_dialogue(lines, hud._quit_to_main_menu, "MAIN MENU")
 
 
 func _draw_routes() -> void:
@@ -782,14 +887,3 @@ func _draw_challenge() -> void:
 		var along := arrow.rotated(PI / 2.0) * (1 if clockwise else -1)
 		var tip := center + arrow * radius
 		opening.marks.draw_colored_polygon(PackedVector2Array([tip + along * 14, tip - along * 8 + arrow * 8, tip - along * 8 - arrow * 8]), Color.WHITE)
-
-
-func draw_pickup(center: Vector2, edge: Color) -> void:
-	var ink: Node2D = opening.marks
-	match pickup:
-		"passcode", "office_note":
-			var page := Rect2(center - Vector2(12, 16), Vector2(24, 32))
-			ink.draw_rect(page, Color.BLACK)
-			ink.draw_rect(page, edge, false, 3)
-			for y in [-8, 0, 8]:
-				ink.draw_line(center + Vector2(-6, y), center + Vector2(6, y), edge, 2)
