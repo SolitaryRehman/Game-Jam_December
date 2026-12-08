@@ -23,6 +23,7 @@ const LOCKED_OFFICE_LINES := [
 const AMBUSH_DIALOGUE_RECT := Rect2(645, 298, 520, 100)
 const DIALOGUE_WORD_INTERVAL := 0.14
 const KONNA := preload("res://Assets/Konna/konna 1 head.png")
+const KONNA_BACKDROP := Color("#202020")
 const NORMAL := preload("res://Assets/Player/normal.png")
 const INJURED := preload("res://Assets/Player/injured.png")
 const PRAYING := preload("res://Assets/Player/praying.png")
@@ -375,9 +376,7 @@ func play_ambush() -> void:
 	await hud.transition_to(_stage_ambush)
 	await get_tree().create_timer(1.5 - hud.FADE_SECONDS - hud.FADE_BLACK_HOLD, false).timeout
 	game.first_chase_audio.play()
-	var reveal := create_tween()
-	reveal.tween_property(picture, "modulate:a", 1.0, 2.0)
-	await reveal.finished
+	await _reveal_ambush(2.0)
 	await get_tree().create_timer(1.5, false).timeout
 	await _reveal_dialogue(AMBUSH_DIALOGUE)
 	await get_tree().create_timer(3.0, false).timeout
@@ -393,6 +392,13 @@ func play_ambush() -> void:
 	await hud.transition_to(backdrop.hide)
 	game._set_character_movement(true)
 	_notice("Run to the infirmary.")
+
+
+func _reveal_ambush(seconds: float) -> void:
+	var reveal := create_tween().set_parallel(true)
+	reveal.tween_property(backdrop, "color", KONNA_BACKDROP, seconds)
+	reveal.tween_property(picture, "modulate:a", 1.0, seconds)
+	await reveal.finished
 
 
 func _reveal_dialogue(line: String) -> void:
@@ -420,6 +426,7 @@ func _reveal_words(line: String, area: Rect2, interval: float) -> Tween:
 func _play_slash() -> void:
 	picture.hide()
 	dialogue.hide()
+	backdrop.color = Color.BLACK
 	game.slash_audio.play()
 	slash_progress = 0.0
 	var swipe := create_tween()
@@ -675,9 +682,7 @@ func _fail_hiding() -> void:
 		return
 	hud._refresh_return()
 	await hud.transition_to(_stage_ambush)
-	var reveal := create_tween()
-	reveal.tween_property(picture, "modulate:a", 1.0, 0.7)
-	await reveal.finished
+	await _reveal_ambush(0.7)
 	await _reveal_dialogue("You think you can hide from me?")
 	await get_tree().create_timer(1.0, false).timeout
 	await _play_slash()

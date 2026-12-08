@@ -98,8 +98,6 @@ var rotation := 0.0
 var reverse_rotation := 0.0
 var mouse_angle := NAN
 var held := false
-var idle_turn := 0.0
-var rotation_time := 0.0
 var ending_texture: Texture2D
 
 
@@ -573,8 +571,6 @@ func _rotation_motion(point: Vector2) -> void:
 	mouse_angle = angle
 	if absf(traveled) > PI / 2.0:
 		return
-	if absf(traveled) > 0.01:
-		idle_turn = 0.0
 	traveled *= 1.0 if clockwise else -1.0
 	if traveled < 0.0:
 		reverse_rotation -= traveled
@@ -587,7 +583,6 @@ func _rotation_motion(point: Vector2) -> void:
 	rotation += traveled
 	if rotation >= TAU - 0.025:
 		rotation = 0
-		rotation_time = 0.0
 		laps_left -= 1
 		game.play_minigame_sound(BANDAGE_SOUNDS.pick_random())
 		_score(lerpf(9.0, 7.0, opening.stress()))
@@ -643,7 +638,6 @@ func _input(event: InputEvent) -> void:
 				return
 			held = event.pressed
 			mouse_angle = (event.position - HEAL_CENTER).angle() if held else NAN
-			idle_turn = 0.0
 			get_viewport().set_input_as_handled()
 		elif event is InputEventMouseMotion and held:
 			_rotation_motion(event.position)
@@ -685,16 +679,6 @@ func _process(delta: float) -> void:
 		lock_angle = fposmod(lock_angle + delta * lerpf(4.5, 5.8, opening.stress()), TAU)
 	elif challenge == Challenge.CUT:
 		opening.meter.value -= lerpf(5.0, 7.0, opening.stress()) * delta
-	elif challenge == Challenge.HEAL:
-		opening.meter.value -= lerpf(1.0, 3.0, opening.stress()) * delta
-		if held:
-			idle_turn += delta
-			rotation_time += delta
-			if idle_turn >= 0.75 or rotation_time >= 3.0:
-				idle_turn = 0
-				rotation = 0
-				rotation_time = 0.0
-				_score(-7)
 	if challenge != Challenge.NONE:
 		opening.marks.queue_redraw()
 	if respawn_left > 0.0:
@@ -751,7 +735,6 @@ func interrupt_room_activity() -> void:
 	held = false
 	rotation = 0.0
 	reverse_rotation = 0.0
-	rotation_time = 0.0
 	mouse_angle = NAN
 	if is_instance_valid(room_button):
 		room_button.show()
