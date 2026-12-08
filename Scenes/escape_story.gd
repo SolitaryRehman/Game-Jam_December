@@ -1,6 +1,6 @@
 extends Node
 
-enum Step { INACTIVE, INFIRMARY, BANDAGE, OFFICE, CODE, EXAMS, PIN, LOCK, CUTTER, FENCE, LADDER, ENDING }
+enum Step { INACTIVE, BANDAGE, PRAYER, OFFICE, CODE, EXAMS, PIN, LOCK, CUTTER, FENCE, LADDER, ENDING }
 enum Challenge { NONE, HEAL, PICK, CUT }
 
 const Map := preload("res://Scenes/school.gd")
@@ -123,7 +123,7 @@ func prepare(owner_story) -> void:
 
 
 func begin() -> void:
-	step = Step.INFIRMARY
+	step = Step.BANDAGE
 	passcode = str(randi_range(1000, 9999))
 	game.school.story_routes = true
 	_roll_bandage_rooms()
@@ -156,8 +156,8 @@ func checkpoint_data() -> Dictionary:
 func restore_checkpoint(data: Dictionary) -> void:
 	var point: int = data["point"]
 	match point:
-		Checkpoint.Point.LIBRARY:
-			step = Step.INFIRMARY
+		Checkpoint.Point.INFIRMARY:
+			step = Step.BANDAGE if opening.stage == opening.Stage.TREAT_INJURY else Step.PRAYER
 		Checkpoint.Point.KEYPAD:
 			step = Step.CODE
 		Checkpoint.Point.EXAMS:
@@ -177,9 +177,9 @@ func restore_checkpoint(data: Dictionary) -> void:
 		bandage_rooms = saved_rooms.duplicate()
 	else:
 		_roll_bandage_rooms()
-		bandage_rooms[INFIRMARY] = point == Checkpoint.Point.LIBRARY
-	if step == Step.INFIRMARY and bandage_stock > 0:
-		step = Step.BANDAGE
+		bandage_rooms[INFIRMARY] = step == Step.BANDAGE
+	if step == Step.BANDAGE and bandage_stock == 0:
+		bandage_rooms[INFIRMARY] = true
 	ladder_position = data.get("ladder_position", ladder_position)
 	ladder_floor = data.get("ladder_floor", ladder_floor)
 	ladder_vertical = data.get("ladder_vertical", ladder_vertical)
@@ -198,8 +198,6 @@ func restore_checkpoint(data: Dictionary) -> void:
 func room_left() -> void:
 	pickup = ""
 	_clear_room_button()
-	if step == Step.INFIRMARY:
-		opening._notice("You need to stop the bleeding.")
 	if step == Step.INACTIVE or step == Step.ENDING or respawn_left > 0:
 		return
 	if not game.konna.visible:
@@ -242,8 +240,6 @@ func _spawn_konna() -> void:
 
 func allow_door(title: String) -> bool:
 	match title:
-		INFIRMARY:
-			return step >= Step.INFIRMARY
 		OFFICE_NAME:
 			if step >= Step.OFFICE:
 				if not office_unlocked:
@@ -252,7 +248,7 @@ func allow_door(title: String) -> bool:
 					opening._refresh_items()
 					opening._notice("Used the teacher's office key.")
 				return true
-			opening._notice("You should treat your injury first.")
+			opening._notice("You need to steady yourself first.")
 			return false
 		LOUNGE:
 			if step >= Step.CODE:
@@ -322,8 +318,6 @@ func take_pickup() -> void:
 		"bandage":
 			bandage_rooms[opening.current_room] = false
 			bandage_stock += 1
-			if step == Step.INFIRMARY:
-				step = Step.BANDAGE
 			_pick_up("bandage", "Select the bandages to treat the injury.")
 		"file":
 			knows_code = true
@@ -343,8 +337,8 @@ func blocks_exit() -> bool:
 
 func objective() -> String:
 	match step:
-		Step.INFIRMARY: return "Find something to stop the bleeding."
 		Step.BANDAGE: return "Use the bandages from your inventory in a room."
+		Step.PRAYER: return "Find something to steady your mind."
 		Step.OFFICE: return "Unlock the teacher's office."
 		Step.CODE:
 			return "Enter the code and take the exam papers." if knows_code else "Find the passcode in one of the first-floor rooms."
@@ -515,12 +509,13 @@ func _clear_room_button() -> void:
 
 
 func _use_bandage() -> void:
-	if bandage_stock > 0 and not opening.current_room.is_empty() and opening.stage != opening.Stage.PRAYING:
+	var indoors: bool = opening.is_recovery_room()
+	if bandage_stock > 0 and indoors and opening.stage != opening.Stage.PRAYING:
 		if _start_challenge(Challenge.HEAL, 20):
 			clockwise = randf() >= 0.5
 			laps_left = randi_range(1, 3)
 			_rotation_prompt()
-	elif bandage_stock > 0 and opening.current_room.is_empty():
+	elif bandage_stock > 0 and not indoors:
 		opening._notice("You can only use bandages in a room.")
 
 
@@ -544,7 +539,8 @@ func _use_cutter() -> void:
 
 
 func _start_challenge(kind: Challenge, initial: float) -> bool:
-	if blocks_exit() or hud.transitioning or opening.blocks_room_exit():
+	var first_treatment: bool = kind == Challenge.HEAL and opening.stage == opening.Stage.TREAT_INJURY
+	if blocks_exit() or hud.transitioning or (opening.blocks_room_exit() and not first_treatment):
 		return false
 	challenge = kind
 	if is_instance_valid(room_button):
@@ -613,13 +609,16 @@ func _score(points: float) -> void:
 	_clear_room_button()
 	match finished:
 		Challenge.HEAL:
-			if step == Step.BANDAGE:
-				step = Step.OFFICE
 			bandage_stock -= 1
 			_refresh_items()
 			opening.health().value += 65
-			opening._portrait(SCARED)
 			opening._notice("The bleeding has stopped.")
+			if step == Step.BANDAGE:
+				opening._portrait(SCARED)
+				step = Step.PRAYER
+				opening.finish_infirmary_treatment()
+			else:
+				opening.refresh_condition_portrait()
 		Challenge.PICK:
 			step = Step.CUTTER
 			_remove_item("pin")
@@ -703,7 +702,7 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var opening_chase: bool = opening.stage == opening.Stage.FIND_LIBRARY
+	var opening_chase: bool = opening.stage == opening.Stage.FIND_INFIRMARY
 	if (step == Step.INACTIVE and not opening_chase and not opening.room_pursuit) or step == Step.ENDING or hud.in_room or hud.transitioning or opening.cinematic or game.exiting_room:
 		return
 	hit_cooldown = maxf(0, hit_cooldown - delta)
@@ -734,6 +733,7 @@ func apply_konna_damage(play_slash := true) -> void:
 	hit_cooldown = 0.85
 	opening.health().value -= 16
 	opening.sanity().value -= 20
+	opening.refresh_condition_portrait()
 	game.damage_audio.play()
 	opening._notice("Konna caught you. Run!")
 	if play_slash and (opening.health().value <= 0 or opening.sanity().value <= 0):
@@ -824,6 +824,7 @@ func _end(safe: bool, fell: bool = false) -> void:
 	if step == Step.ENDING:
 		return
 	step = Step.ENDING
+	interrupt_room_activity()
 	game.first_chase_audio.stop()
 	ending_texture = GOOD if safe else BAD if has_exams else DEATH
 	game._set_character_movement(false)
@@ -847,6 +848,11 @@ func _show_ending(fell: bool) -> void:
 			if opening.health().value > 0.0 and opening.sanity().value <= 0.0:
 				lines = SANITY_ENDING_LINES
 	opening.show_dialogue(lines, hud._quit_to_main_menu, "MAIN MENU")
+	opening.retry_checkpoint.visible = (
+		ending_texture != GOOD
+		and hud.retry_checkpoint_requested.has_connections()
+		and not Checkpoint.read().is_empty()
+	)
 
 
 func _draw_routes() -> void:

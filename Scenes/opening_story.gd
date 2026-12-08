@@ -2,7 +2,7 @@ extends Control
 
 enum Stage {
 	FREE_PLAY, OUTSIDE, LOCKERS, FIND_OFFICE, FIND_KEY, KEY_TAKEN, AMBUSH,
-	FIND_LIBRARY, FIND_BEADS, READY_TO_PRAY, PRAYING, NEED_HIDE, WAITING,
+	FIND_INFIRMARY, TREAT_INJURY, NEED_HIDE, FIND_LIBRARY, FIND_BEADS, READY_TO_PRAY, PRAYING, WAITING,
 	HIDING, EYE_STILL, SAFE_TO_LEAVE, COMPLETE, HIDE_CAUGHT,
 }
 
@@ -96,6 +96,7 @@ var dialogue_reveal: Tween
 var current_room := ""
 var has_key := false
 var has_beads := false
+var first_prayer_normal := false
 var prayer_previous_stage: Stage
 var prayer_previous_portrait: Texture2D
 var inventory_buttons: Array[Button] = []
@@ -125,6 +126,7 @@ var room_pursuit := false
 @onready var picture := TextureRect.new()
 @onready var dialogue := Label.new()
 @onready var next := Button.new()
+@onready var retry_checkpoint := Button.new()
 @onready var hotspot := Button.new()
 @onready var hide_spot := Button.new()
 @onready var status := Label.new()
@@ -161,6 +163,10 @@ func prepare(scene: Node2D) -> void:
 	_style_button(next)
 	next.text = "NEXT"
 	next.pressed.connect(_advance_dialogue)
+	_place(retry_checkpoint, Rect2(796, 628, 250, 54))
+	_style_button(retry_checkpoint)
+	retry_checkpoint.text = "RETRY CHECKPOINT"
+	retry_checkpoint.pressed.connect(hud.retry_checkpoint_requested.emit)
 	_place(hotspot, Rect2())
 	hotspot.flat = true
 	hotspot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -221,23 +227,31 @@ func checkpoint_data() -> Dictionary:
 		inventory.append("beads")
 	data["health"] = health().value
 	data["sanity"] = sanity().value
+	data["first_prayer_normal"] = first_prayer_normal
 	return data
 
 
 func restore_checkpoint(data: Dictionary) -> void:
 	var point: int = data["point"]
+	has_key = "key" in data["inventory"]
+	has_beads = "beads" in data["inventory"]
 	if point == Checkpoint.Point.HALLWAY:
 		stage = Stage.FIND_OFFICE
 	elif point == Checkpoint.Point.KEY:
 		stage = Stage.KEY_TAKEN
 	else:
 		stage = Stage.COMPLETE
+		if point == Checkpoint.Point.INFIRMARY:
+			# Older saves at this point completed the library before treating the injury.
+			stage = Stage.TREAT_INJURY if has_beads else Stage.FIND_LIBRARY
+			has_beads = false
 		escape.restore_checkpoint(data)
-		_portrait(INJURED if point == Checkpoint.Point.LIBRARY else EscapeStory.SCARED)
-	has_key = "key" in data["inventory"]
-	has_beads = "beads" in data["inventory"]
+		if stage != Stage.COMPLETE:
+			_portrait(INJURED if stage == Stage.TREAT_INJURY else EscapeStory.SCARED)
 	health().value = data["health"]
 	sanity().value = data["sanity"]
+	first_prayer_normal = data.get("first_prayer_normal", false) == true
+	refresh_condition_portrait(false)
 	_hide_konna()
 	_refresh_items()
 
@@ -263,20 +277,22 @@ func allow_door(title: String) -> bool:
 			return false
 	if title == PRINCIPAL and stage in [Stage.FIND_KEY, Stage.KEY_TAKEN]:
 		return true
-	if title == LIBRARY_NAME and stage in [Stage.FIND_LIBRARY, Stage.FIND_BEADS, Stage.READY_TO_PRAY, Stage.NEED_HIDE]:
+	if title == EscapeStory.INFIRMARY and stage in [Stage.FIND_INFIRMARY, Stage.TREAT_INJURY, Stage.NEED_HIDE, Stage.FIND_LIBRARY]:
 		return true
-	if stage in [Stage.READY_TO_PRAY, Stage.NEED_HIDE] and title != TEACHER:
+	if title == LIBRARY_NAME and stage in [Stage.FIND_LIBRARY, Stage.FIND_BEADS]:
 		return true
+	if stage == Stage.READY_TO_PRAY:
+		return escape.allow_door(title)
 	_notice("The room is not accessible yet.")
 	return false
 
 
 func allow_stairs(destination: int) -> bool:
-	if destination < 2 and stage in [Stage.READY_TO_PRAY, Stage.NEED_HIDE]:
+	if destination < 2 and stage in [Stage.FIND_LIBRARY, Stage.FIND_BEADS, Stage.READY_TO_PRAY]:
 		return true
 	if stage in [Stage.FREE_PLAY, Stage.COMPLETE] or (destination < 2 and stage < Stage.AMBUSH):
 		return true
-	_notice("Reach the library first." if stage == Stage.FIND_LIBRARY else "This route is not accessible yet.")
+	_notice("Treat your injury first." if stage == Stage.FIND_INFIRMARY else "This route is not accessible yet.")
 	return false
 
 
@@ -285,7 +301,10 @@ func objective() -> String:
 		Stage.FIND_OFFICE: return "Check the teacher's office upstairs."
 		Stage.FIND_KEY: return "Search for a key."
 		Stage.KEY_TAKEN: return "Leave the principal's office."
-		Stage.FIND_LIBRARY: return "Find somewhere safe."
+		Stage.FIND_INFIRMARY: return "Find somewhere to treat the wound."
+		Stage.TREAT_INJURY:
+			return "Use the bandages from your inventory." if escape.bandage_stock > 0 else "Look for something to stop the bleeding."
+		Stage.FIND_LIBRARY: return "Find something to steady your mind."
 		Stage.FIND_BEADS: return "Search the library."
 		Stage.READY_TO_PRAY, Stage.PRAYING: return "Use the prayer beads from your inventory in a room."
 		Stage.NEED_HIDE: return "Find somewhere to hide."
@@ -296,7 +315,7 @@ func objective() -> String:
 
 
 func konna_moves() -> bool:
-	return stage in [Stage.FREE_PLAY, Stage.FIND_LIBRARY] or (room_pursuit and game.konna.visible) or escape.konna_moves()
+	return stage in [Stage.FREE_PLAY, Stage.FIND_INFIRMARY] or (room_pursuit and game.konna.visible) or escape.konna_moves()
 
 
 func breathing_encounter_active() -> bool:
@@ -310,16 +329,20 @@ func room_entered(title: String, followed := false) -> void:
 	status.hide()
 	if title == PRINCIPAL and stage == Stage.FIND_KEY:
 		_show_hotspot(Rect2(754, 168, 58, 46), "Pick up the key", "KEY")
-	elif title == LIBRARY_NAME and stage in [Stage.FIND_LIBRARY, Stage.FIND_BEADS]:
+	elif title == EscapeStory.INFIRMARY and stage == Stage.FIND_INFIRMARY:
 		game.first_chase_audio.stop()
-		stage = Stage.FIND_BEADS
 		game.konna.hide()
-		_show_hotspot(Rect2(808, 386, 69, 50), "Pick up the prayer beads", "BEADS")
-	elif title == LIBRARY_NAME and stage == Stage.NEED_HIDE:
-		_show_hiding_prompt()
-	elif stage == Stage.COMPLETE:
+		stage = Stage.TREAT_INJURY
+		escape.begin()
 		escape.room_entered(title)
-	if followed:
+	elif title == EscapeStory.INFIRMARY and stage == Stage.NEED_HIDE:
+		_show_hiding_prompt()
+	elif title == LIBRARY_NAME and stage in [Stage.FIND_LIBRARY, Stage.FIND_BEADS]:
+		stage = Stage.FIND_BEADS
+		_show_hotspot(Rect2(808, 386, 69, 50), "Pick up the prayer beads", "BEADS")
+	elif stage in [Stage.TREAT_INJURY, Stage.FIND_LIBRARY, Stage.READY_TO_PRAY, Stage.COMPLETE]:
+		escape.room_entered(title)
+	if followed and stage != Stage.TREAT_INJURY:
 		_show_hiding_prompt()
 
 
@@ -330,12 +353,12 @@ func room_left() -> void:
 	hotspot.hide()
 	warning.hide()
 	status.hide()
-	if stage == Stage.COMPLETE and pursuit_delay <= 0.0:
+	if escape.step >= EscapeStory.Step.PRAYER and pursuit_delay <= 0.0:
 		escape.room_left()
 
 
 func blocks_room_exit() -> bool:
-	return stage in [Stage.PRAYING, Stage.WAITING, Stage.HIDING, Stage.EYE_STILL, Stage.SAFE_TO_LEAVE, Stage.HIDE_CAUGHT] or (current_room == LIBRARY_NAME and stage in [Stage.FIND_BEADS, Stage.NEED_HIDE]) or escape.blocks_exit()
+	return stage in [Stage.TREAT_INJURY, Stage.NEED_HIDE, Stage.FIND_BEADS, Stage.PRAYING, Stage.WAITING, Stage.HIDING, Stage.EYE_STILL, Stage.SAFE_TO_LEAVE, Stage.HIDE_CAUGHT] or escape.blocks_exit()
 
 
 func allow_room_exit() -> bool:
@@ -362,13 +385,13 @@ func play_ambush() -> void:
 	sanity().value = 24
 	game.damage_audio.play()
 	_portrait(INJURED)
-	stage = Stage.FIND_LIBRARY
+	stage = Stage.FIND_INFIRMARY
 	game.konna.global_position = game.player.global_position + Vector2(26, -310)
 	game.konna.reset_physics_interpolation()
 	game.konna.show()
 	await hud.transition_to(backdrop.hide)
 	game._set_character_movement(true)
-	_notice("Run to the library.")
+	_notice("Run to the infirmary.")
 
 
 func _reveal_dialogue(line: String) -> void:
@@ -505,14 +528,19 @@ func _use_hotspot() -> void:
 			_notice("Select the beads to pray.")
 		Stage.SAFE_TO_LEAVE:
 			_leave_hiding()
-		Stage.COMPLETE:
+		Stage.TREAT_INJURY, Stage.READY_TO_PRAY, Stage.COMPLETE:
 			escape.take_pickup()
 	hud._refresh_return()
 
 
+func is_recovery_room() -> bool:
+	return current_room not in ["", EscapeStory.GATE, EscapeStory.FENCE]
+
+
 func _start_prayer() -> void:
-	if not has_beads or current_room.is_empty() or hud.transitioning or escape.blocks_exit() or stage not in [Stage.READY_TO_PRAY, Stage.COMPLETE]:
-		if has_beads and current_room.is_empty():
+	var indoors := is_recovery_room()
+	if not has_beads or not indoors or hud.transitioning or escape.blocks_exit() or stage not in [Stage.READY_TO_PRAY, Stage.COMPLETE]:
+		if has_beads and not indoors:
 			_notice("You can only pray in a room.")
 		return
 	prayer_previous_stage = stage
@@ -540,14 +568,21 @@ func _prayer_result(correct: bool) -> void:
 	hud.get_node("HUD/Portrait").texture = prayer_previous_portrait
 	meter.hide()
 	instructions.hide()
-	stage = Stage.NEED_HIDE if prayer_previous_stage == Stage.READY_TO_PRAY else prayer_previous_stage
+	stage = prayer_previous_stage
+	if stage == Stage.READY_TO_PRAY:
+		stage = Stage.COMPLETE
+		escape.step = EscapeStory.Step.OFFICE
+		first_prayer_normal = true
+		refresh_condition_portrait(false)
+	else:
+		refresh_condition_portrait()
 	marks.queue_redraw()
-	if stage == Stage.NEED_HIDE and current_room == LIBRARY_NAME:
-		if room_intrusion_used and not hide_spot.visible:
-			_complete_library()
-		else:
-			_show_hiding_prompt()
 	hud._refresh_return()
+
+
+func finish_infirmary_treatment() -> void:
+	stage = Stage.NEED_HIDE
+	_show_hiding_prompt()
 
 
 func _start_hiding() -> void:
@@ -592,23 +627,17 @@ func _finish_hiding() -> void:
 
 
 func _leave_hiding() -> void:
-	var first_library_hide := stage_before_hiding == Stage.NEED_HIDE and current_room == LIBRARY_NAME
-	stage = Stage.COMPLETE if first_library_hide else stage_before_hiding
+	var first_infirmary_hide := stage_before_hiding == Stage.NEED_HIDE and current_room == EscapeStory.INFIRMARY
+	stage = Stage.FIND_LIBRARY if first_infirmary_hide else stage_before_hiding
 	hud.art.texture = art_before_hiding
 	if is_instance_valid(escape.room_button):
 		escape.room_button.show()
 	if pickup_was_visible:
 		_show_hotspot(saved_pickup_rect, saved_pickup_tooltip, saved_pickup_item)
-	if first_library_hide:
-		_complete_library()
+	if first_infirmary_hide:
+		game.save_checkpoint(Checkpoint.Point.INFIRMARY)
 	hud._refresh_return()
 	_notice("She left. It's safe to come out.")
-
-
-func _complete_library() -> void:
-	stage = Stage.COMPLETE
-	escape.begin()
-	game.save_checkpoint(Checkpoint.Point.LIBRARY)
 
 
 func _prepare_hiding() -> void:
@@ -639,6 +668,10 @@ func _fail_hiding() -> void:
 	meter.hide()
 	instructions.hide()
 	eye.hide()
+	if stage_before_hiding == Stage.KEY_TAKEN and current_room == PRINCIPAL:
+		stage = Stage.KEY_TAKEN
+		await game._return_to_floor()
+		return
 	hud._refresh_return()
 	await hud.transition_to(_stage_ambush)
 	var reveal := create_tween()
@@ -658,6 +691,7 @@ func _fail_hiding() -> void:
 	game.konna.set_physics_process(false)
 	escape.respawn_left = 0.0
 	stage = stage_before_hiding
+	refresh_condition_portrait()
 	game._reveal_hallway()
 	pursuit_position = game.player.global_position
 	if is_instance_valid(game.room_door):
@@ -688,7 +722,7 @@ func _update_room_intrusion(delta: float) -> void:
 		hide_countdown -= delta
 		if hide_countdown <= 0.0:
 			_fail_hiding()
-	elif hud.in_room and active and not room_intrusion_used:
+	elif hud.in_room and active and stage != Stage.TREAT_INJURY and not room_intrusion_used:
 		room_time += delta
 		if room_time >= ROOM_LIMIT:
 			_show_hiding_prompt()
@@ -820,6 +854,21 @@ func _pack_inventory() -> void:
 			button.reparent(slot, false)
 			button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		index += 1
+
+
+func refresh_condition_portrait(stats_changed: bool = true) -> void:
+	if stage != Stage.COMPLETE:
+		return
+	if stats_changed:
+		first_prayer_normal = false
+	var health_bar := health()
+	var sanity_bar := sanity()
+	if first_prayer_normal or (health_bar.value == health_bar.max_value and sanity_bar.value == sanity_bar.max_value):
+		_portrait(NORMAL)
+	elif sanity_bar.value < health_bar.value:
+		_portrait(EscapeStory.SCARED)
+	else:
+		_portrait(INJURED)
 
 
 func _portrait(texture: Texture2D) -> void:

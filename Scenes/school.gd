@@ -28,7 +28,6 @@ const GROUND_FRONT := [
 ]
 const STAIR_Y := 105.0
 const STAIR_WIDTH := 112.0
-const STAIR_ART_HEIGHT := 168.0
 const LANDING_Y := 225.0
 const CROSS_HALL_Y := COURTYARD_END + 180.0
 const WING_MIDPOINT := WING_WIDTH / 2.0
@@ -59,12 +58,12 @@ const ROOMS := [
 		["PRINCIPAL'S OFFICE", "principal.jpg", Vector2(LEFT_OUTSIDE, 743), Vector2.RIGHT],
 		["CLASSROOM 1", "Class.jpg", Vector2(LEFT_INSIDE, 1107), Vector2.LEFT],
 		["CLASSROOM 2", "class2.jpg", Vector2(RIGHT_INSIDE, 1107), Vector2.RIGHT],
-		["LIBRARY", "lib.jpg", Vector2(RIGHT_OUTSIDE, 743), Vector2.LEFT],
+		["INFIRMARY", "inf.jpg", Vector2(RIGHT_OUTSIDE, 743), Vector2.LEFT],
 	], [
 		["TEACHER'S OFFICE", "teacher office.jpg", Vector2(LEFT_OUTSIDE, 743), Vector2.RIGHT],
 		["CLASSROOM 3", "Class.jpg", Vector2(LEFT_INSIDE, 1107), Vector2.LEFT],
 		["CLASSROOM 4", "class2.jpg", Vector2(RIGHT_INSIDE, 1107), Vector2.RIGHT],
-		["INFIRMARY", "inf.jpg", Vector2(RIGHT_OUTSIDE, 743), Vector2.LEFT],
+		["LIBRARY", "lib.jpg", Vector2(RIGHT_OUTSIDE, 743), Vector2.LEFT],
 		["BATHROOM", "BTHROOM.jpg", Vector2(1064, UPPER_WALL_DOOR_Y), Vector2.DOWN],
 		["STORAGE ROOM", "storage room.jpg", Vector2(WIDTH / 2.0, UPPER_WALL_DOOR_Y), Vector2.DOWN],
 		["TEACHER'S LOUNGE", "teachroom.jpg", Vector2(2364, UPPER_WALL_DOOR_Y), Vector2.DOWN],
@@ -328,16 +327,41 @@ func _draw_portal(portal: Dictionary) -> void:
 	var bounds: Rect2 = portal["bounds"]
 	var stairs := portal.has("floor")
 	if stairs:
-		draw_texture_rect(STAIR_TILE, Rect2(bounds.position.x, 42.0, STAIR_WIDTH, STAIR_ART_HEIGHT), false)
+		_draw_stairs(bounds, portal["floor"] > current_floor)
 	elif not portal.has("door"):
 		draw_rect(bounds, Color("#171717"))
 		draw_rect(bounds, Color("#f2f2f2"), false, 3.0)
 
 	var font := ThemeDB.fallback_font
 	var title: String = portal["title"]
-	var font_size := 19
+	var font_size := 14 if stairs else 19
 	var text_size := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var label_y := 36.0 if stairs else bounds.end.y + 24
+	var label_y := bounds.end.y + (36.0 if stairs else 24.0)
 	var text_position := Vector2(clampf(bounds.get_center().x - text_size.x / 2.0, 18, WIDTH - text_size.x - 18), label_y)
+	if stairs:
+		draw_string(font, text_position + Vector2(1, 1), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#141414"))
+		draw_string(font, text_position, title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#eeeeee"))
+		return
 	draw_rect(Rect2(text_position + Vector2(-7, -22), Vector2(text_size.x + 14, 28)), Color("#141414"))
 	draw_string(font, text_position, title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
+
+
+func _draw_stairs(bounds: Rect2, up: bool) -> void:
+	var top := WALLS[2].end.y
+	var bottom := bounds.end.y + 6.0
+	var flight := Rect2(bounds.position.x, top, bounds.size.x, bottom - top)
+	var steps := flight.grow_individual(-5, 0, -5, 0)
+	var source := Rect2(Vector2(8, 0), STAIR_TILE.get_size() - Vector2(16, 0))
+	draw_rect(flight, Color("#3b3b3b"))
+	draw_texture_rect_region(STAIR_TILE, steps, source, Color("#828282"))
+	var shade := Color(0.0, 0.0, 0.0, 0.48)
+	var clear := Color(0.0, 0.0, 0.0, 0.0)
+	var top_shade := clear if up else shade
+	var bottom_shade := shade if up else clear
+	draw_polygon(PackedVector2Array([
+		steps.position, Vector2(steps.end.x, steps.position.y),
+		steps.end, Vector2(steps.position.x, steps.end.y),
+	]), PackedColorArray([top_shade, top_shade, bottom_shade, bottom_shade]))
+	var threshold := Rect2(flight.position.x, bottom, flight.size.x, 7)
+	draw_rect(threshold, Color("#494949"))
+	draw_line(threshold.position + Vector2(0, 1), Vector2(threshold.end.x, bottom + 1), Color("#777777"), 2)

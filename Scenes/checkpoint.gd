@@ -1,12 +1,12 @@
 extends RefCounted
 
-enum Point { HALLWAY = 1, KEY = 2, LIBRARY = 3, KEYPAD = 4, EXAMS = 5, GATE = 6, FENCE = 7 }
+enum Point { HALLWAY = 1, KEY = 2, INFIRMARY = 3, KEYPAD = 4, EXAMS = 5, GATE = 6, FENCE = 7 }
 
 const SAVE_PATH := "user://checkpoint.cfg"
 const VERSION := 1
 const ROOMS := {
 	Point.KEY: [0, "PRINCIPAL'S OFFICE"],
-	Point.LIBRARY: [0, "LIBRARY"],
+	Point.INFIRMARY: [0, "INFIRMARY"],
 	Point.KEYPAD: [1, "TEACHER'S OFFICE"],
 	Point.EXAMS: [1, "TEACHER'S OFFICE"],
 	Point.GATE: [0, "MAIN GATE"],
@@ -30,7 +30,7 @@ static func read() -> Dictionary:
 			return {}
 	if not data.get("inventory") is Array or not data.get("passcode", "") is String:
 		return {}
-	if point >= Point.LIBRARY and (data.get("passcode", "").length() != 4 or not data["passcode"].is_valid_int()):
+	if point >= Point.INFIRMARY and (data.get("passcode", "").length() != 4 or not data["passcode"].is_valid_int()):
 		return {}
 	return data
 

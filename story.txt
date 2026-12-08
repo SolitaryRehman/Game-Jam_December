@@ -7,9 +7,9 @@ Revised story sequence
 
 3. She goes back downstairs to the principal's office on the left side of the ground-floor U and finds the keys. When she steps back into the hallway, Kuchisake-onna comes up behind her and stabs her. The attack costs Health and sends her running.
 
-4. She crosses the ground-floor U from the principal's office on the left to the library on the right. In the library she finds prayer beads and learns how to steady her breathing while hiding from the ghost. The prayer beads can restore Sanity.
+4. She runs across the ground-floor U to the infirmary on the right. She finds bandages, treats her injury, and recovers Health. When Kuchisake-onna enters, she hides and steadies her breathing until the ghost leaves.
 
-5. She goes upstairs to the first-floor infirmary. She finds bandages, learns how to use them while hiding, and treats the injury to recover Health.
+5. She takes the stairs to the first-floor library on the right. She collects prayer beads and uses them from her inventory to restore Sanity.
 
 6. She uses the keys to enter the teacher's office. The exam papers are secured behind a keypad. She heads to the teacher's lounge on the bottom side of the first floor, above the locker hall, and finds the keypad sequence. The storage room and bathroom are also on this side of the first floor.
 

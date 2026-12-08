@@ -69,28 +69,39 @@ func _new_game() -> void:
 func _continue_game() -> void:
 	var data := Checkpoint.read()
 	if data.is_empty():
-		menu.open(false)
+		if is_instance_valid(game):
+			_show_main_menu()
+		else:
+			menu.open(false)
 		return
 	_create_game()
 	game.restore_checkpoint(data)
 
 
 func _create_game() -> void:
-	menu_music_fade = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	menu_music_fade.tween_property(menu_music, "volume_linear", 0.0, 2.0)
-	menu_music_fade.tween_callback(menu_music.stop)
+	if is_instance_valid(game):
+		_close_game()
+	if menu.visible:
+		menu_music_fade = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		menu_music_fade.tween_property(menu_music, "volume_linear", 0.0, 2.0)
+		menu_music_fade.tween_callback(menu_music.stop)
 	game = GAME_SCENE.instantiate()
 	add_child(game)
 	game.room_view.main_menu_requested.connect(_show_main_menu)
+	game.room_view.retry_checkpoint_requested.connect(_continue_game)
 	menu.hide()
 	game.room_view.resume_game()
 
 
-func _show_main_menu() -> void:
+func _close_game() -> void:
 	game.hide()
 	game.room_view.hide()
 	game.queue_free()
 	game = null
+
+
+func _show_main_menu() -> void:
+	_close_game()
 	get_tree().paused = false
 	wind.stream_paused = true
 	lurker.stream_paused = true

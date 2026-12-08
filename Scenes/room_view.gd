@@ -2,6 +2,7 @@ extends CanvasLayer
 
 signal return_requested
 signal main_menu_requested
+signal retry_checkpoint_requested
 
 const PAPER := Color("#f7f6f1")
 const INK := Color("#141414")
